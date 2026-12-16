@@ -50,8 +50,7 @@ jobs:
       - uses: astral-sh/setup-uv@v3
         with:
           version: "0.9.14"
-      # carveout is private until launch; building a wheel does not need it.
-      - run: uv sync --all-packages --no-install-package carveout
+      - run: uv sync --all-packages
       - run: uv build packages/${{ needs.parse-tag.outputs.package }}/
       - uses: actions/upload-artifact@v4
         with:

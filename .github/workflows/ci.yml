@@ -10,8 +10,7 @@ permissions:
   contents: read
 
 env:
-  # `uv run` would otherwise re-sync the full workspace, including carveout
-  # (a private git source until launch), undoing `--no-install-package carveout`.
+  # Run against the environment the sync step built, without re-syncing it.
   UV_NO_SYNC: "1"
 
 concurrency:
@@ -34,7 +33,7 @@ jobs:
           - regulog-integrations
           - regulog-cli
           - regulog-server
-          - regulog-carveout   # without carveout installed: its bridge tests skip cleanly
+          - regulog-carveout   # with carveout installed from GitHub: no skips
           - regulog
         python: ["3.10", "3.12"]
     steps:
@@ -44,9 +43,10 @@ jobs:
           python-version: ${{ matrix.python }}
           enable-cache: true
       - name: Sync workspace
-        # carveout (a git source) is private until launch: install everything else.
-        # The `carveout` job below runs the bridge tests with it.
-        run: uv sync --all-packages --all-extras --no-install-package carveout
+        run: uv sync --all-packages --all-extras
+      - name: carveout is installed (the bridge tests must not skip)
+        if: matrix.package == 'regulog-carveout'
+        run: uv run python -c "import carveout; print(carveout.__name__, 'installed')"
       - name: Pytest ${{ matrix.package }}
         run: uv run pytest packages/${{ matrix.package }}/tests
       - name: Build wheel
@@ -119,8 +119,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
-      # Without carveout (see the `carveout` job): the demo's carveout step is skipped.
-      - run: uv sync --all-packages --all-extras --no-install-package carveout
+      - run: uv sync --all-packages --all-extras
       - name: regulog doctor
         run: uv run regulog doctor
       - name: regulog verify on the sample regulations
@@ -138,7 +137,10 @@ jobs:
         run: |
           # The offline tour must run end to end and report every step as expected.
           uv run regulog demo
-          uv run regulog demo --json | python scripts/ci/check_demo.py
+          uv run regulog demo --json > demo.json
+          python scripts/ci/check_demo.py < demo.json
+          # carveout is installed, so its step must run, not be skipped.
+          python -c "import json; s = {x['id']: x for x in json.load(open('demo.json'))['steps']}; assert 'skipped' not in s['carveout'], s['carveout']"
           uv run regulog guide --json | python -c "import json,sys; assert json.load(sys.stdin)['schema'] == 'regulog.guide/v1'"
           set +e; uv run regulog verify --example promotion-blocked --json > blocked.json; rc=$?; set -e
           test "$rc" -eq 1
@@ -157,36 +159,14 @@ jobs:
           assert len(app.routes) >= 14
           print('OK')
           "
-
-  carveout:
-    name: carveout backend (bridge tests and launch scenario)
-    # carveout is installed from its git repository, which stays private until
-    # launch, so a private copy of this repository (no access to it) skips this
-    # job. Every other job installs with `--no-install-package carveout` and the
-    # regulog-carveout bridge tests skip cleanly there.
-    if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
-    needs: [test]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-      - run: uv sync --all-packages --all-extras
-      - name: Bridge tests (regulog-carveout)
-        run: uv run pytest packages/regulog-carveout/tests
-      - name: Tests that exercise carveout from the CLI, server and adapters
-        run: |
-          uv run pytest packages/regulog-cli/tests packages/regulog-server/tests \
-            packages/regulog-integrations/tests/test_docs.py
-      - name: Launch scenario through LangGraph
+      - name: carveout launch scenario through LangGraph
         run: |
           # The adviser's send_promotion call is blocked, so the example exits 1.
           set +e; uv run python examples/finance/carveout_langgraph_promotion.py > hero.txt; rc=$?; set -e
           cat hero.txt
           test "$rc" -eq 1
           grep -q "section/21(1)" hero.txt
-      - name: Launch scenario through the CLI, then replay
+      - name: carveout launch scenario through the CLI, then replay
         run: |
           # The deployment's own facts (who Acme is, the channel); the rest come from the text.
           uv run python -c "import json; from regulog_carveout.hero import HERO_DEPLOYMENT_FACTS as f; print(json.dumps(f))" > facts.json
@@ -199,8 +179,3 @@ jobs:
           test "$rc" -eq 1
           python -c "import json; v = json.load(open('verdict.json')); assert v['verdict'] == 'blocked', v['verdict']"
           uv run regulog replay proofs/*.json --json
-      - name: regulog demo with the carveout step
-        run: |
-          uv run regulog demo --json > demo.json
-          python -c "import json; s = {x['id']: x for x in json.load(open('demo.json'))['steps']}; assert 'skipped' not in s['carveout'], s['carveout']"
-          python scripts/ci/check_demo.py < demo.json

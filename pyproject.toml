@@ -36,8 +36,8 @@ regulog-server       = { workspace = true }
 regulog-carveout     = { workspace = true }
 regulog              = { workspace = true }
 # carveout is not on PyPI yet; regulog-carveout pins it to GitHub in its own
-# [tool.uv.sources]. Until carveout is public, CI installs everything else with
-# `uv sync ... --no-install-package carveout` (see .github/workflows/ci.yml).
+# [tool.uv.sources]. Once it is on PyPI, replace that source with a version
+# range and re-lock (#58).
 
 # ---------------------------------------------------------------------------
 # Repo-wide tooling defaults — each package can override in its own pyproject.
