@@ -92,6 +92,7 @@ nav:
     - CrewAI: integrations/crewai.md
     - AutoGen: integrations/autogen.md
     - Claude Agent SDK: integrations/claude-sdk.md
+    - Coding agents (Claude Code, Codex): integrations/agent-harnesses.md
     - carveout rule packs: carveout.md
   - Examples:
     - FCA Compliance Bot: examples/fca-compliance-bot.md

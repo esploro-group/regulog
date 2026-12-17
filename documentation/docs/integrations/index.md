@@ -22,6 +22,8 @@ regulog ships adapters for five Python agent frameworks. Pick the framework you 
 | **AutoGen** | `pip install "regulog-integrations[autogen]"` (Python 3.10+) | [AutoGen →](autogen.md) |
 | **Claude Agent SDK** | `pip install "regulog-integrations[claude]"` (Python 3.10+) | [Claude Agent SDK →](claude-sdk.md) |
 
+To use regulog *from* a coding agent such as Claude Code or Codex (ask it to check a draft, rather than wiring regulog into your own agent), see [Coding agents](agent-harnesses.md).
+
 If you have no framework yet, you don't need one: use [`ComplianceVerifier`](../user-guide/compliance-verification.md) directly.
 
 ---

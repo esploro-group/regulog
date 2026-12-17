@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "regulog": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "if ! command -v \"${REGULOG_BIN:-regulog}\" >/dev/null 2>&1; then echo \"regulog plugin: the regulog command was not found on PATH. Install it with: uv tool install 'regulog-cli[mcp,carveout] @ git+https://github.com/esploro-group/regulog#subdirectory=packages/regulog-cli' (needs uv and Python 3.10+), or set REGULOG_BIN to its full path, then restart your agent. Setup guide: https://github.com/esploro-group/regulog/blob/main/documentation/docs/integrations/agent-harnesses.md\" >&2; exit 127; fi; exec \"${REGULOG_BIN:-regulog}\" mcp --root \"${CLAUDE_PROJECT_DIR:-$PWD}\""
+      ]
+    }
+  }
+}

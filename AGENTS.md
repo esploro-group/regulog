@@ -125,6 +125,14 @@ Rules for acting on it:
   one, for example the suitability rule on `knowledge_score` for a high-risk product,
   the verdict is `escalated`.
 
+## Using regulog from Claude Code, Codex or another MCP client
+
+`regulog mcp` serves the same checks as MCP tools over stdio, and the repository is
+also a Claude Code and Codex plugin (`regulog@regulog`: the MCP server plus the
+`regulog-check`, `regulog-guard-agent` and `regulog-audit` skills in `skills/`).
+Setup: [documentation/docs/integrations/agent-harnesses.md](documentation/docs/integrations/agent-harnesses.md).
+The skills in `.claude/skills/` are a different set, used by `RegulogAgentOptions`.
+
 ## Using the HTTP server
 
 ```bash

@@ -9,6 +9,18 @@ has been published to PyPI or crates.io yet.
 
 ## [Unreleased]
 
+### Added
+- **A Claude Code and Codex plugin** (`.claude-plugin/`, `.mcp.json`, `skills/`,
+  `commands/`): install with `claude plugin marketplace add esploro-group/regulog` and
+  `claude plugin install regulog@regulog` (Codex: `codex plugin marketplace add` and
+  `codex plugin add regulog@regulog`). Three skills (`regulog-check`,
+  `regulog-guard-agent`, `regulog-audit`), `/regulog:check` and `/regulog:doctor`.
+- **`regulog mcp`**: regulog's tools over MCP on stdio (`list_rule_packs`,
+  `describe_rule_pack`, `check_action`, `replay_proof`, `run_demo`, `guide`), in the new
+  `mcp` extra of `regulog-cli` (Python 3.10+). `regulog-cli` also gains a `carveout`
+  extra. Setup for Claude Code, Codex, Cursor and Gemini CLI:
+  `documentation/docs/integrations/agent-harnesses.md`.
+
 ### Fixed (correctness and fail-open bugs)
 - **A missing client-profile field no longer decides a verdict**
   ([#52](https://github.com/esploro-group/regulog/issues/52)). `ClientProfile`

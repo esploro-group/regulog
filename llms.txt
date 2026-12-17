@@ -13,6 +13,7 @@ Try it offline with no API keys: `uv sync --all-packages --all-extras`, then `uv
 - [CLI reference](documentation/docs/reference/cli-commands.md)
 - [Server README](packages/regulog-server/README.md): HTTP API, settings, auth and the mtls trust model
 - [Integrations](documentation/docs/integrations/index.md): LangChain, LangGraph, CrewAI, AutoGen, Claude Agent SDK
+- [Coding agents](documentation/docs/integrations/agent-harnesses.md): the Claude Code and Codex plugin (`regulog@regulog`) and `regulog mcp` for Cursor and Gemini CLI
 - [carveout rule packs](documentation/docs/carveout.md): `--rules-pack carveout:<pack-id>`; carveout is the rulebook (verbatim statute text, draft packs with no legal review), regulog is the guard that consults it from inside an agent. Supplied, extracted and unknown facts; `decision_id` replay
 
 ## Code

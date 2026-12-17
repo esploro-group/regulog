@@ -1,0 +1,20 @@
+{
+  "name": "regulog",
+  "description": "The regulog plugin for Claude Code and Codex, served from the regulog repository itself.",
+  "owner": {
+    "name": "Esploro Group"
+  },
+  "plugins": [
+    {
+      "name": "regulog",
+      "source": "./",
+      "description": "Check promotions, recommendations and agent actions against rules through the regulog MCP server, add a compliance gate to an agent, and replay the audit trail.",
+      "category": "security",
+      "tags": [
+        "compliance",
+        "finance",
+        "mcp"
+      ]
+    }
+  ]
+}

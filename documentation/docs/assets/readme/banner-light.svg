@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 290" width="1200" height="290" role="img" aria-labelledby="title desc">
+  <title id="title">regulog</title>
+  <desc id="desc">regulog: a rule check between an AI agent and the finance actions it takes. The agent proposes an action, regulog checks it against the rules, the action is released or blocked, and a record of why is kept.</desc>
+  <rect x="1" y="1" width="1198" height="288" rx="22" fill="#fbfaf7" stroke="#e4dfd2" stroke-width="2"/>
+  <clipPath id="card"><rect x="1" y="1" width="1198" height="288" rx="22"/></clipPath>
+  <rect x="0" y="0" width="1200" height="8" fill="#b79b52" clip-path="url(#card)"/>
+  <g transform="translate(62 62) scale(1.55)">
+    <rect x="0" y="0" width="104" height="104" rx="18" fill="#14324f"/>
+    <rect x="20" y="24" width="46" height="7" rx="3.5" fill="#fbfaf7"/>
+    <rect x="20" y="42" width="38" height="7" rx="3.5" fill="#fbfaf7" opacity="0.85"/>
+    <rect x="20" y="60" width="30" height="7" rx="3.5" fill="#fbfaf7" opacity="0.7"/>
+    <path d="M54 70 L66 82 L88 52" fill="none" stroke="#b79b52" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="272" y="112" font-family="Georgia, 'Times New Roman', serif" font-size="76" font-weight="700" fill="#14324f" letter-spacing="1">regu<tspan fill="#b79b52">log</tspan></text>
+  <text x="276" y="162" font-family="Georgia, 'Times New Roman', serif" font-size="27" fill="#14324f">A rule check between your AI agent and the actions it takes.</text>
+  <text x="276" y="194" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16.5" fill="#3d5166">Before an agent sends a promotion, recommends an investment or places an order.</text>
+    <rect x="276" y="214" width="87" height="34" rx="17" fill="#ffffff" stroke="#e4dfd2" stroke-width="1.5"/>
+  <text x="319" y="236" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#14324f">AI agent</text>
+  <path d="M371 231 h18 m-6 -6 l6 6 l-6 6" fill="none" stroke="#b79b52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="397" y="214" width="224" height="34" rx="17" fill="#ffffff" stroke="#b79b52" stroke-width="2"/>
+  <text x="509" y="236" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#14324f">regulog checks the rules</text>
+  <path d="M629 231 h18 m-6 -6 l6 6 l-6 6" fill="none" stroke="#b79b52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="655" y="214" width="181" height="34" rx="17" fill="#ffffff" stroke="#e4dfd2" stroke-width="1.5"/>
+  <text x="746" y="236" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#14324f">released or blocked</text>
+  <path d="M845 231 h18 m-6 -6 l6 6 l-6 6" fill="none" stroke="#b79b52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="871" y="214" width="130" height="34" rx="17" fill="#ffffff" stroke="#e4dfd2" stroke-width="1.5"/>
+  <text x="936" y="236" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#14324f">record of why</text>
+</svg>

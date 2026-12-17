@@ -29,6 +29,7 @@ from regulog_cli.commands import (
     version as version_cmd,
 )
 from regulog_cli.commands import index as index_cmd
+from regulog_cli.commands import mcp as mcp_cmd
 from regulog_cli.config import RegulogSettings, load_settings
 from regulog_cli.shared import configure_logging
 
@@ -150,6 +151,9 @@ app.command("index", help="Build a zvec semantic index from a regulation corpus.
 )
 app.command("replay", help="Re-run a stored proof and report whether it reproduces.")(
     replay_cmd.replay
+)
+app.command("mcp", help="Serve regulog's tools to coding agents over MCP (stdio).")(
+    mcp_cmd.mcp
 )
 app.command("init", help="Scaffold a new regulog compliance project.")(init_cmd.init)
 app.command("doctor", help="Health-check installed regulog components.")(doctor_cmd.doctor)

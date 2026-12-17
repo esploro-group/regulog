@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="documentation/docs/assets/logo.svg" width="260" alt="regulog" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="documentation/docs/assets/readme/banner-dark.svg">
+    <img src="documentation/docs/assets/readme/banner-light.svg" width="900" alt="regulog: a rule check between your AI agent and the actions it takes. An AI agent proposes an action, regulog checks it against the rules, the action is released or blocked, and a record of why is kept.">
+  </picture>
 </p>
 
 <h3 align="center">Compliance checks inside your finance AI agents.</h3>
@@ -17,6 +20,71 @@
   <a href="https://esploro-group.github.io/regulog/"><img alt="Docs" src="https://img.shields.io/badge/docs-esploro--group.github.io%2Fregulog-14324f.svg"></a>
   <a href="#status"><img alt="Status: experimental" src="https://img.shields.io/badge/status-experimental-b79b52.svg"></a>
 </p>
+
+## What it does, in one picture
+
+regulog sits between an AI agent and the actions it takes. Before the agent sends a
+promotion, emails a customer, recommends an investment or places a trade, regulog checks
+the action against the rules. It lets the action through, or stops it and says which rule
+it broke, and it keeps a record of why that you can replay later.
+
+```mermaid
+sequenceDiagram
+    participant A as AI agent
+    participant G as regulog gate
+    participant R as Rules
+    participant T as The action
+    participant L as Proof record
+    A->>G: I want to send this promotion to a retail client
+    G->>R: Check it against a rule pack (sample, your own or carveout)
+    R-->>G: Rules that fired, with the facts that made them fire
+    alt released
+        G->>T: Send it
+    else blocked, escalated or refused
+        G-->>A: Not sent, with the rule and the proof id
+    end
+    G->>L: Save inputs, verdict, derivation and rule-pack hash
+```
+
+- **Released** is the only verdict that lets the action run. **Blocked** means a rule
+  fired. **Escalated** means regulog cannot vouch for it (a missing fact, no matching
+  rule), so a person decides. **Refused** means two independent checks disagreed.
+- The rules are yours to choose: regulog's short sample packs (illustrative paraphrases),
+  your own rules, or a [carveout](https://github.com/esploro-group/carveout) pack that
+  quotes the statute text. None of them has had legal review.
+
+## Use it from Claude Code or Codex
+
+You do not need to write code to try it. Install regulog and the plugin, then ask your
+coding agent in plain words.
+
+```bash
+uv tool install "regulog-cli[mcp,carveout] @ git+https://github.com/esploro-group/regulog#subdirectory=packages/regulog-cli"
+
+claude plugin marketplace add esploro-group/regulog     # Claude Code
+claude plugin install regulog@regulog
+
+codex plugin marketplace add esploro-group/regulog      # Codex
+codex plugin add regulog@regulog
+```
+
+Then ask, for example:
+
+- *"Can my AI adviser send this promotion to a UK retail customer? 'Get a £50 bonus when you buy your first Bitcoin!'"*
+- *"Can my agent recommend putting £20,000 of a cautious novice client's savings into Bitcoin?"*
+- *"Which rule packs could check an EU crypto custody service, and what facts do they need from me?"*
+- *"Add a regulog check to my LangGraph agent so `place_order` only runs when the rules allow it."*
+- *"Replay the proof records in `regulog-proofs/` and tell me whether any decision changed."*
+
+<p align="center">
+  <img src="documentation/docs/assets/readme/session-claude-code.svg" width="860" alt="A real Claude Code session with the regulog plugin. The user asks whether their AI adviser can send a Bitcoin promotion with a £50 bonus to a UK retail customer. Claude calls the regulog tools list_rule_packs, check_action on the crypto-promotions sample pack, describe_rule_pack and check_action on the carveout uk-crypto-promotions pack with draft rules included. It answers that the promotion should not be sent: regulog blocked it under both rule sets, citing FCA-COBS-4.12A/no-incentives and FCA-COBS-4.12A/risk-warning from the sample pack and fca:COBS 4.12A.22R from the carveout pack, with proof ids and a decision id. The answer ends with caveats: the sample pack is an illustrative paraphrase, the carveout pack is an unreviewed draft, and none of it is legal advice.">
+</p>
+
+<sub>A real session (`claude -p` with the plugin), trimmed only where marked "…". The transcript is in
+[`session-claude-code.json`](documentation/docs/assets/readme/session-claude-code.json). Setup for
+Claude Code, Codex, Cursor and Gemini CLI, and the MCP tools: [Coding agents](documentation/docs/integrations/agent-harnesses.md).</sub>
+
+## For developers
 
 regulog is the **agent integration layer** for regulated-finance compliance. It gives a fintech
 team three things:
@@ -126,15 +194,16 @@ in any language.
 <details>
 <summary>The same tour in the terminal: <code>regulog demo</code></summary>
 
-![Terminal output of regulog demo: seven numbered steps showing a blocked promotion with its rules, derivation tree and audit trail; a released promotion; a proof record replayed and reproduced; a LangGraph agent's place_order call blocked and another executed; an adviser's send_promotion call blocked against carveout's draft uk-financial-promotion pack with the verbatim FSMA s21(1) text and decision id; a retrieval miss escalated; and two engines disagreeing, refused.](documentation/docs/assets/screenshots/regulog-demo.png)
+![Terminal output of regulog demo, a real run: seven numbered steps showing a blocked promotion with its rules, derivation tree and audit trail; a released promotion; a proof record replayed and reproduced; a LangGraph agent's place_order call blocked and another executed; an adviser's send_promotion call blocked against carveout's draft uk-financial-promotion pack with the verbatim FSMA s21(1) text and decision id; a retrieval miss escalated; and two engines disagreeing, refused.](documentation/docs/assets/readme/regulog-demo.svg)
 
 </details>
 
 ---
 
-## Use it from a coding agent
+## Driving the CLI from a coding agent
 
-regulog is built to be driven by agents such as Claude Code, Codex or Cursor:
+The [plugin and MCP server](#use-it-from-claude-code-or-codex) are the easy route. Without them,
+an agent such as Claude Code, Codex or Cursor can drive the CLI directly:
 
 - `regulog guide` (or `regulog guide --json`) prints the commands, inputs, the verdict
   JSON shape and the exit codes in one screen. [AGENTS.md](AGENTS.md) and
@@ -261,6 +330,31 @@ print(proof.derivation_steps)  # the rule that fired and its substitution {'P': 
 ---
 
 ## Framework adapters
+
+```mermaid
+flowchart LR
+    subgraph Agents["Agent frameworks, in your code"]
+        LC["LangChain"]
+        LG["LangGraph"]
+        CR["CrewAI"]
+        AG["AutoGen"]
+        CS["Claude Agent SDK"]
+    end
+    subgraph Coding["Coding agents"]
+        CC["Claude Code"]
+        CX["Codex"]
+        CU["Cursor, Gemini CLI"]
+    end
+    HTTP["Any language, over HTTP: regulog-server"]
+    V{"regulog verifier"}
+    Agents -->|"adapter or ComplianceGate"| V
+    Coding -->|"plugin or MCP: regulog mcp"| V
+    HTTP --> V
+    V --> SP["Sample packs: illustrative paraphrases"]
+    V --> OR["Your own rules"]
+    V --> CO["carveout packs: statute text, drafts"]
+    V --> PR[("Proof records, replayable")]
+```
 
 In a checkout, `uv sync --all-packages --all-extras` installs every adapter. The packages are not
 on PyPI yet; once they are, `pip install "regulog-integrations[<extra>]"` installs one. Each

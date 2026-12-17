@@ -98,6 +98,9 @@ browser send a file path. The UI's API is tested with FastAPI's TestClient in
 To refresh the screenshots after a visible change, run
 `uv run python scripts/screenshots/generate.py` (it needs a headless Chromium; see the
 script's docstring).
+The README's banner, demo output and Claude Code session card live in
+`documentation/docs/assets/readme/`; regenerate the demo and session images with
+`uv run python scripts/readme_assets.py` (the banners are hand-written SVG).
 
 ## Making a change
 

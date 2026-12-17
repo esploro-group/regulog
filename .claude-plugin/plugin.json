@@ -1,0 +1,20 @@
+{
+  "name": "regulog",
+  "displayName": "regulog",
+  "description": "Check an AI agent's finance actions against rules before they happen: a promotion, a recommendation or an order is released, blocked or escalated, with the rule that fired and a replayable proof record. Sample rules are illustrative; carveout packs are drafts with no legal review.",
+  "author": {
+    "name": "Esploro Group"
+  },
+  "version": "0.3.0",
+  "homepage": "https://github.com/esploro-group/regulog",
+  "repository": "https://github.com/esploro-group/regulog",
+  "license": "MIT OR Apache-2.0",
+  "keywords": [
+    "compliance",
+    "finance",
+    "agents",
+    "guardrails",
+    "audit-trail",
+    "mcp"
+  ]
+}

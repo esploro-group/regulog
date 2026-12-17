@@ -43,6 +43,10 @@ runtime = ["regulog-runtime"]
 llm = ["regulog-llm"]
 integrations = ["regulog-integrations"]
 ui = ["regulog-server"]
+# `regulog mcp`: the MCP server for coding agents (the mcp SDK needs Python 3.10+).
+mcp = ["mcp>=1.2; python_version >= '3.10'"]
+# carveout rule packs as a backend (`--rules-pack carveout:<pack-id>`).
+carveout = ["regulog-carveout"]
 all = [
     "regulog-search",
     "regulog-pipeline",
@@ -50,6 +54,8 @@ all = [
     "regulog-llm",
     "regulog-integrations",
     "regulog-server",
+    "regulog-carveout",
+    "mcp>=1.2; python_version >= '3.10'",
 ]
 dev = [
     "pytest>=7.4.0",
@@ -73,6 +79,7 @@ regulog-llm = { workspace = true }
 regulog-pipeline = { workspace = true }
 regulog-integrations = { workspace = true }
 regulog-server = { workspace = true }
+regulog-carveout = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/regulog_cli"]
