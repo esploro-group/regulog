@@ -61,3 +61,21 @@ class TestPDFProcessorAlignment:
         assert {"obligation", "prohibition", "permission"}.issubset(
             {rule["rule_type"] for rule in rules}
         )
+
+    @pytest.mark.parametrize(
+        ("sentence", "expected"),
+        [
+            ("4.12A.1 R A firm must", "4.12A.1 R"),
+            ("COBS 4.12A.13R The risk warning", "4.12A.13R"),
+            ("9.2.1 R A firm must", "9.2.1 R"),
+            ("COBS 22.2.1R", "22.2.1R"),
+            ("PRIN 2A.4.1R", "2A.4.1R"),
+            ("4.12A The firm must", "4.12A"),
+            ("9.2.1 Risk warnings", "9.2.1"),
+            ("2.1 A firm must", "2.1"),
+            ("4.12A.1BG A firm should", "4.12A.1BG"),
+        ],
+    )
+    def test_extract_section_reference(self, sentence, expected):
+        agent = PDFProcessorAgent("pdf_processor")
+        assert agent._extract_section_reference(sentence) == expected

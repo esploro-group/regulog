@@ -543,8 +543,10 @@ class PDFProcessorAgent(BaseRegulogAgent):
         return "obligation"
 
     def _extract_section_reference(self, sentence: str) -> str:
-        match = re.search(r"(\d+(?:\.\d+)+(?:\s*[A-Z])?)", sentence)
-        return match.group(1) if match else ""
+        # Each segment may end in a letter. A separate rule type must be a
+        # whole token, not the start of the next word (e.g. "Risk").
+        match = re.search(r"\d+[A-Z]?(?:\.\d+[A-Z]?)+(?:\s*[RGEDP]\b)?", sentence)
+        return match.group() if match else ""
 
     def _extract_conditions(self, sentence: str) -> List[str]:
         conditions: List[str] = []

@@ -51,6 +51,11 @@ The extractor preserves:
 
 ### Stage 2: Rule Identification
 
+In deterministic extraction, `section_reference` records the first matching
+section number in the sentence. For example, `COBS 4.12A.13R` gives `4.12A.13R`
+and `4.12A.1 R A firm must` gives `4.12A.1 R`. This is a text match, not a
+check that the provision exists.
+
 The PDFProcessorAgent identifies regulatory rules using LLM-based analysis:
 
 ```python

@@ -5,6 +5,8 @@ All notable changes to `regulog-pipeline` are recorded here.
 ## [Unreleased]
 
 ### Fixed
+- Preserve lettered FCA section numbers and rule types in PDF extraction without
+  taking the first letter of the next word as a rule type. (#51)
 - Stop ingestion with `PDFExtractionError` instead of extracting rules from sample text when a PDF is missing, invalid or has no extractable text. (#50)
 
 ## [0.3.0] — Phase 3 extraction

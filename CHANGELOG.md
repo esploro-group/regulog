@@ -22,6 +22,8 @@ has been published to PyPI or crates.io yet.
   `documentation/docs/integrations/agent-harnesses.md`.
 
 ### Fixed (correctness and fail-open bugs)
+- PDF rule extraction keeps the full section reference (for example, `4.12A.1 R`
+  instead of `4.12A`) ([#51](https://github.com/esploro-group/regulog/issues/51)).
 - **A missing client-profile field no longer decides a verdict**
   ([#52](https://github.com/esploro-group/regulog/issues/52)). `ClientProfile`
   records the fields that were not supplied (`defaulted`), and every verdict lists them
