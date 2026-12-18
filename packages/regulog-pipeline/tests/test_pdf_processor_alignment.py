@@ -3,18 +3,48 @@ Unit tests for PDFProcessorAgent alignment and deterministic extraction behavior
 """
 
 import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
+from PyPDF2 import PdfWriter
+
+from regulog_pipeline import DocumentSetMetadata, DocumentSetProcessor, SourceDocument
 
 from regulog_pipeline.agents.pdf_processor import PDFProcessorAgent
 
 
 class TestPDFProcessorAlignment:
-    def test_extract_pdf_text_fallback_for_missing_file(self):
+    @pytest.mark.parametrize("filename", ["missing.pdf", "notes.txt", "blank.pdf", "invalid.pdf"])
+    def test_unreadable_document_stops_before_rule_extraction(self, tmp_path, filename):
+        path = tmp_path / filename
+        if filename == "blank.pdf":
+            writer = PdfWriter()
+            writer.add_blank_page(width=72, height=72)
+            with path.open("wb") as stream:
+                writer.write(stream)
+        elif filename != "missing.pdf":
+            path.write_text("A firm must keep records.")
+
         agent = PDFProcessorAgent("pdf_processor")
+        agent._extract_rules_with_llm = AsyncMock()
+        with pytest.raises(ValueError) as exc:
+            asyncio.run(agent.process_document(str(path), {}))
+        assert str(path) in str(exc.value)
+        agent._extract_rules_with_llm.assert_not_awaited()
 
-        text = asyncio.run(agent._extract_pdf_text("/tmp/not-a-real-file.pdf"))
+    def test_bad_input_stops_document_set_before_aggregation(self, tmp_path):
+        path = tmp_path / "missing.pdf"
+        output = tmp_path / "rules.srf.json"
+        doc = SourceDocument("id", "Title", "PrimaryRegulation", "FCA", "UK", "1", str(path))
+        metadata = DocumentSetMetadata("set", "financial_services", "UK")
+        processor = DocumentSetProcessor()
+        processor._aggregate_rules_and_detect_conflicts = AsyncMock()
 
-        assert "FALLBACK SAMPLE TEXT" in text
-        assert "/tmp/not-a-real-file.pdf" in text
+        with pytest.raises(ValueError) as exc:
+            asyncio.run(processor.process_document_set([doc], metadata, output))
+        assert str(path) in str(exc.value)
+        processor._aggregate_rules_and_detect_conflicts.assert_not_awaited()
+        assert not output.exists()
 
     def test_extract_rules_deterministic_assigns_page_and_type(self):
         agent = PDFProcessorAgent("pdf_processor")

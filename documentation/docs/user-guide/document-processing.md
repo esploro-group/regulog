@@ -23,6 +23,14 @@ graph LR
 
 ### Stage 1: PDF Extraction
 
+`regulog process` requires a `.pdf` file with extractable text. If the file is
+missing, invalid or has no readable text, the command names the file and exits
+with code 2 without writing an SRF. For an image-only scan, run OCR first.
+
+In Python, `PDFProcessorAgent.process_document` raises `PDFExtractionError`
+(a `ValueError`) in these cases. `DocumentSetProcessor` stops the whole set
+before aggregation rather than substituting sample rules or skipping the file.
+
 Extract text and structure from PDF documents:
 
 ```python

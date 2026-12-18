@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Any, Tuple
 
-from regulog_pipeline.agents.pdf_processor import PDFProcessorAgent
+from regulog_pipeline.agents.pdf_processor import PDFExtractionError, PDFProcessorAgent
 from regulog_pipeline.agents.rule_aggregator import RuleAggregatorAgent
 from regulog_pipeline.agents.conflict_resolver import ConflictResolverAgent
 from regulog_pipeline.agents.quality_evaluator import QualityEvaluatorAgent
@@ -249,6 +249,9 @@ class DocumentSetProcessor:
             logger.info(f"Document set processing completed: {len(resolved_rules)} rules generated")
             return result
 
+        except PDFExtractionError:
+            # Let callers report invalid input without logging a traceback.
+            raise
         except Exception as e:
             logger.error(f"Document set processing failed: {e}", exc_info=True)
             raise

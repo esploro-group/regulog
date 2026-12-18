@@ -2,6 +2,11 @@
 
 All notable changes to `regulog-pipeline` are recorded here.
 
+## [Unreleased]
+
+### Fixed
+- Stop ingestion with `PDFExtractionError` instead of extracting rules from sample text when a PDF is missing, invalid or has no extractable text. (#50)
+
 ## [0.3.0] — Phase 3 extraction
 
 ### Added

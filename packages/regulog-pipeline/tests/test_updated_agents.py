@@ -10,6 +10,7 @@ Tests Phase 4 & 5 agent updates:
 
 import pytest
 import asyncio
+from unittest.mock import AsyncMock
 
 # These agents are being replaced by Claude Agent SDK skills; marked xfail
 # until the new implementation is complete.
@@ -181,7 +182,9 @@ class TestPDFProcessorAgentUpdates:
 
     @pytest.fixture
     def agent(self):
-        return PDFProcessorAgent("PDFProcessor", "financial_services")
+        agent = PDFProcessorAgent("PDFProcessor", "financial_services")
+        agent._extract_pdf_text = AsyncMock(return_value="A firm must keep accurate records.")
+        return agent
 
     @pytest.mark.asyncio
     async def test_returns_extraction_object(self, agent):
@@ -476,6 +479,7 @@ class TestAgentIntegration:
     async def test_pdf_to_aggregator_flow(self):
         """Test PDFProcessor -> RuleAggregator flow"""
         pdf_agent = PDFProcessorAgent("PDFProcessor")
+        pdf_agent._extract_pdf_text = AsyncMock(return_value="A firm must keep accurate records.")
         agg_agent = RuleAggregatorAgent("RuleAggregator")
 
         # Process PDF

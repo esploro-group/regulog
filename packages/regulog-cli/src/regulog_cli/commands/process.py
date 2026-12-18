@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import typer
+from rich.markup import escape
 
 from regulog_cli.shared import (
     EXIT_INVALID_INPUT,
@@ -44,6 +45,8 @@ def process(
         exit_with(EXIT_INVALID_INPUT, f"[red]error[/red]: not a file: {pdf_path}")
 
     pipeline = require("regulog_pipeline")
+    from regulog_pipeline.agents.pdf_processor import PDFExtractionError
+
     coordinator = pipeline.coordinator
 
     output_path = output or pdf_path.with_suffix(".srf.json")
@@ -71,7 +74,10 @@ def process(
             output_srf_path=output_path,
         )
 
-    result = asyncio.run(_run())
+    try:
+        result = asyncio.run(_run())
+    except PDFExtractionError as exc:
+        exit_with(EXIT_INVALID_INPUT, f"[red]error[/red]: {escape(str(exc))}")
 
     payload: Dict[str, Any] = result.to_dict() if hasattr(result, "to_dict") else dict(result)
 

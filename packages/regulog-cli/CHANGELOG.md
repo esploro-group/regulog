@@ -2,6 +2,11 @@
 
 All notable changes to `regulog-cli` are recorded here.
 
+## [Unreleased]
+
+### Fixed
+- `regulog process` reports unreadable PDFs as invalid input (exit 2) without writing an SRF. (#50)
+
 ## [0.3.0] - 2026-04-29
 
 Initial extraction from the legacy monorepo CLI.

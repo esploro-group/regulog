@@ -154,15 +154,13 @@ class TestPDFProcessorAgent:
         assert hasattr(agent, 'rule_extractor')
 
     @pytest.mark.asyncio
-    async def test_extract_pdf_text_placeholder(self):
-        """Test PDF text extraction (placeholder implementation)"""
+    async def test_extract_pdf_text_tries_next_parser(self, tmp_path):
         agent = PDFProcessorAgent("pdf_processor")
-
-        text = await agent._extract_pdf_text("/mock/path.pdf")
-
-        assert isinstance(text, str)
-        assert len(text) > 0
-        assert "FALLBACK" in text
+        path = tmp_path / "rules.PDF"
+        path.write_bytes(b"%PDF-1.4")
+        text = "A firm must keep records."
+        with patch.object(agent, "_extract_with_command", side_effect=["", text]):
+            assert await agent._extract_pdf_text(str(path)) == text
 
     @pytest.mark.asyncio
     async def test_get_processing_context(self):

@@ -24,6 +24,10 @@ except ImportError:
     logger = logging.getLogger(__name__)
 
 
+class PDFExtractionError(ValueError):
+    """The input is not a readable PDF with extractable text."""
+
+
 class PDFRuleExtraction(dspy.Signature):
     """Extract regulatory rules from PDF document text"""
 
@@ -122,6 +126,9 @@ class PDFProcessorAgent(BaseRegulogAgent):
 
         Returns:
             RuleExtractionObject containing extracted rules with queryable methods
+
+        Raises:
+            PDFExtractionError: If the document cannot be read as a PDF with text.
         """
         logger.info(f"Processing PDF document: {document_path}")
 
@@ -167,6 +174,9 @@ class PDFProcessorAgent(BaseRegulogAgent):
                 agent_name=self.agent_name
             )
 
+        except PDFExtractionError:
+            # An unreadable document is not a document with zero rules.
+            raise
         except Exception as e:
             logger.error(f"Failed to process PDF {document_path}: {e}", exc_info=True)
 
@@ -199,11 +209,20 @@ class PDFProcessorAgent(BaseRegulogAgent):
         """Extract text from PDF document"""
         path = Path(document_path)
 
-        if path.exists() and path.suffix.lower() == ".pdf":
-            return self._extract_pdf_text_sync(path)
+        if not path.is_file():
+            raise PDFExtractionError(f"PDF not found or not a regular file: {path}")
+        if path.suffix.lower() != ".pdf":
+            raise PDFExtractionError(f"Expected a .pdf file: {path}")
 
-        logger.warning(f"PDF path not found or not a PDF, using fallback text: {document_path}")
-        return self._fallback_pdf_text(document_path)
+        # Some command-line extractors also accept non-PDF formats.
+        try:
+            with path.open("rb") as stream:
+                if b"%PDF-" not in stream.read(1024):
+                    raise PDFExtractionError(f"Missing PDF header: {path}")
+        except OSError as exc:
+            raise PDFExtractionError(f"Cannot read PDF: {path}") from exc
+
+        return self._extract_pdf_text_sync(path)
 
     async def _get_processing_context(self, document_metadata: Dict[str, Any]) -> str:
         """Get relevant context for processing this type of document"""
@@ -406,7 +425,7 @@ class PDFProcessorAgent(BaseRegulogAgent):
         except Exception as exc:
             logger.warning(f"PyPDF2 extraction failed for {path}: {exc}")
 
-        return self._fallback_pdf_text(str(path))
+        raise PDFExtractionError(f"No text could be extracted from PDF: {path}")
 
     def _extract_with_command(self, cmd: List[str]) -> str:
         """Run a local CLI extractor and return text when successful."""
@@ -431,21 +450,6 @@ class PDFProcessorAgent(BaseRegulogAgent):
 
         output = result.stdout.decode("utf-8", errors="ignore").strip()
         return output
-
-    def _fallback_pdf_text(self, document_path: str) -> str:
-        """Fallback text when extraction is not possible."""
-        return f"""
-FALLBACK SAMPLE TEXT for {document_path}
-
-9.2.1 R A firm must take reasonable steps to ensure that a personal recommendation,
-or a decision to trade, is suitable for its client.
-
-9.2.2 R When making the personal recommendation or managing his investments,
-the firm must obtain the necessary information regarding the client's:
-(1) knowledge and experience in the investment field relevant to the specific type of investment;
-(2) financial situation; and
-(3) investment objectives.
-"""
 
     def _extract_rules_deterministic(
         self,
