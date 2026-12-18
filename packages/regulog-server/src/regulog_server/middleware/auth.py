@@ -124,7 +124,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     {"detail": "missing bearer token"}, status_code=401,
                 )
             token = header.split(" ", 1)[1].strip()
-            if token != expected:
+            if not hmac.compare_digest(
+                token.encode("utf-8"), expected.encode("utf-8"),
+            ):
                 return JSONResponse(
                     {"detail": "invalid bearer token"}, status_code=401,
                 )
