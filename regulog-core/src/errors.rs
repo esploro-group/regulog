@@ -75,6 +75,9 @@ pub enum SrfError {
 
     #[error("Invalid rule data at offset {offset}")]
     InvalidRuleData { offset: u64 },
+
+    #[error("SRF header is {size} bytes, larger than the {max}-byte header slot")]
+    HeaderTooLarge { size: usize, max: usize },
 }
 
 /// Rule processing specific errors

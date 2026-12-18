@@ -72,6 +72,16 @@ has been published to PyPI or crates.io yet.
   an optional shared proxy secret and certificate fingerprint pinning. The trust
   model is documented in `packages/regulog-server/README.md`.
 
+- **`regulog-core` (Rust): SRF files can be read back again**
+  ([#9](https://github.com/esploro-group/regulog/issues/9)). The header (88 bytes)
+  no longer fits the old 64-byte slot, so writing it overwrote the start of the first
+  rule and every read failed. The header now sits in a fixed 128-byte slot
+  (`SRF_HEADER_SIZE`), zero-padded; the writer refuses a header that does not fit and
+  the reader decodes only from the slot. Rule data moves to byte 128, so the SRF
+  version is now 2 and version 1 files, which were never readable, are rejected with
+  `UnsupportedVersion`. The multi-document sections are also read back correctly
+  (each lz4 section is now sliced to its own length).
+
 ### Framework adapters (verified against the real frameworks)
 - **Every adapter is tested end to end against its framework**, offline and with no
   API key: LangChain `create_agent` with `GenericFakeChatModel`, LangGraph compiled

@@ -15,10 +15,22 @@ use usearch::{Index, IndexOptions, MetricKind, ScalarKind};
 
 /// SRF file magic number
 const SRF_MAGIC: &[u8; 8] = b"RGLOG01\0";
-/// Current SRF version
-const SRF_VERSION: u32 = 1;
+/// Current SRF version.
+///
+/// Version 2 moved rule data from byte 64 to byte [`SRF_HEADER_SIZE`]. Version 1
+/// writers put an 88-byte header into a 64-byte slot, overwriting the start of
+/// the first rule, so version 1 files are rejected rather than misread.
+const SRF_VERSION: u32 = 2;
 
-/// SRF file header (64 bytes total) - Enhanced for multi-document support
+/// Size in bytes of the fixed header slot at the start of every SRF file.
+///
+/// The bincode-encoded [`SRFHeader`] is written at offset 0 and zero-padded to
+/// this size; rule data starts right after it. The slot leaves room for the
+/// header to grow without moving the data again.
+pub const SRF_HEADER_SIZE: usize = 128;
+
+/// SRF file header, stored zero-padded in the first [`SRF_HEADER_SIZE`] bytes.
+/// Enhanced for multi-document support.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SRFHeader {
     pub magic: [u8; 8],
@@ -148,7 +160,7 @@ impl SRFWriter {
 
         Ok(SRFWriter {
             writer,
-            current_offset: 64, // Start after header
+            current_offset: SRF_HEADER_SIZE as u64, // Start after header
             rule_index: Vec::new(),
         })
     }
@@ -167,7 +179,7 @@ impl SRFWriter {
               rules.len(), source_documents.len());
 
         // Reserve space for header
-        self.writer.seek(SeekFrom::Start(64))?;
+        self.writer.seek(SeekFrom::Start(SRF_HEADER_SIZE as u64))?;
 
         // Collect embeddings and write rule data
         let mut all_embeddings = Vec::new();
@@ -391,16 +403,7 @@ impl SRFWriter {
         let _checksum = self.calculate_checksum()?;
 
         let header = SRFHeader::new(rule_count, index_offset, vector_offset, metadata_offset);
-
-        self.writer.seek(SeekFrom::Start(0))?;
-        let header_data = bincode::serialize(&header)?;
-
-        // Ensure header is exactly 64 bytes
-        if header_data.len() != 64 {
-            warn!("Header size is {} bytes, expected 64", header_data.len());
-        }
-
-        self.writer.write_all(&header_data)?;
+        self.write_header_slot(&header)?;
 
         debug!("Header written: {} rules", rule_count);
 
@@ -432,17 +435,31 @@ impl SRFWriter {
             metadata_offset,
         );
 
-        self.writer.seek(SeekFrom::Start(0))?;
-        let header_data = bincode::serialize(&header)?;
-
-        // Ensure header is exactly 64 bytes
-        if header_data.len() != 64 {
-            warn!("Header size is {} bytes, expected 64", header_data.len());
-        }
-
-        self.writer.write_all(&header_data)?;
+        self.write_header_slot(&header)?;
 
         debug!("Multi-document header written: {} rules, {} documents", rule_count, source_document_count);
+
+        Ok(())
+    }
+
+    /// Write `header` at offset 0, zero-padded to [`SRF_HEADER_SIZE`] bytes.
+    ///
+    /// Fails instead of writing if the encoded header does not fit the slot,
+    /// since it would otherwise overwrite the start of the rule data.
+    fn write_header_slot(&mut self, header: &SRFHeader) -> Result<()> {
+        let mut header_data = bincode::serialize(header)?;
+        if header_data.len() > SRF_HEADER_SIZE {
+            return Err(SrfError::HeaderTooLarge {
+                size: header_data.len(),
+                max: SRF_HEADER_SIZE,
+            }
+            .into());
+        }
+        header_data.resize(SRF_HEADER_SIZE, 0);
+
+        self.writer.seek(SeekFrom::Start(0))?;
+        self.writer.write_all(&header_data)?;
+        self.writer.flush()?;
 
         Ok(())
     }
@@ -534,13 +551,14 @@ impl SRFReader {
         })
     }
 
-    fn read_header(mmap: &Mmap) -> Result<SRFHeader> {
-        if mmap.len() < 64 {
+    fn read_header(mmap: &[u8]) -> Result<SRFHeader> {
+        if mmap.len() < SRF_HEADER_SIZE {
             return Err(SrfError::CorruptedFile.into());
         }
 
-        let header_data = &mmap[0..64];
-        let header: SRFHeader = bincode::deserialize(header_data)?;
+        // Decode only from the fixed slot, so a header can never be read out of
+        // the rule data that follows it.
+        let header: SRFHeader = bincode::deserialize(&mmap[..SRF_HEADER_SIZE])?;
 
         Ok(header)
     }
@@ -565,15 +583,12 @@ impl SRFReader {
             return Ok(Vec::new());
         }
 
-        let doc_start = header.document_index_offset as usize;
-        if doc_start >= mmap.len() {
-            return Err(SrfError::IndexOutOfBounds {
-                index: header.document_index_offset,
-                max: mmap.len() as u64,
-            }.into());
-        }
-
-        let compressed_data = &mmap[doc_start..];
+        // The document index is followed directly by the rule provenance section.
+        let compressed_data = Self::section(
+            mmap,
+            header.document_index_offset,
+            header.rule_provenance_offset,
+        )?;
         let decompressed = decompress_size_prepended(compressed_data)
             .map_err(|e| SrfError::Compression {
                 message: format!("Failed to decompress source documents: {}", e),
@@ -590,15 +605,12 @@ impl SRFReader {
             return Ok(HashMap::new());
         }
 
-        let prov_start = header.rule_provenance_offset as usize;
-        if prov_start >= mmap.len() {
-            return Err(SrfError::IndexOutOfBounds {
-                index: header.rule_provenance_offset,
-                max: mmap.len() as u64,
-            }.into());
-        }
-
-        let compressed_data = &mmap[prov_start..];
+        // Rule provenance is followed directly by the conflict resolution section.
+        let compressed_data = Self::section(
+            mmap,
+            header.rule_provenance_offset,
+            header.conflict_resolution_offset,
+        )?;
         let decompressed = decompress_size_prepended(compressed_data)
             .map_err(|e| SrfError::Compression {
                 message: format!("Failed to decompress rule provenance: {}", e),
@@ -608,6 +620,19 @@ impl SRFReader {
             bincode::deserialize(&decompressed)?;
 
         Ok(rule_provenance)
+    }
+
+    /// Bytes of the section `[start, end)`. lz4 sections must be sliced to their
+    /// exact length, because the decompressor rejects trailing bytes.
+    fn section(mmap: &[u8], start: u64, end: u64) -> Result<&[u8]> {
+        if start > end || end > mmap.len() as u64 {
+            return Err(SrfError::IndexOutOfBounds {
+                index: end.max(start),
+                max: mmap.len() as u64,
+            }
+            .into());
+        }
+        Ok(&mmap[start as usize..end as usize])
     }
 
     /// Load vector engine for fast similarity search
@@ -875,7 +900,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "known bug: bincode-encoded SRFHeader exceeds the fixed 64-byte header slot, so read-back fails"]
     fn test_srf_write_read_cycle() {
         let temp_file = NamedTempFile::new().unwrap();
         let file_path = temp_file.path();
@@ -919,7 +943,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "known bug: bincode-encoded SRFHeader exceeds the fixed 64-byte header slot, so read-back fails"]
     fn test_srf_principle_round_trip() {
         let temp_file = NamedTempFile::new().unwrap();
         let file_path = temp_file.path();
@@ -946,6 +969,145 @@ mod tests {
         assert_eq!(principle_rules[0].metadata.jurisdiction_type, "principle_based");
         assert_eq!(principle_rules[0].exemplar_clusters.len(), 1);
         assert_eq!(principle_rules[0].exemplar_clusters[0].cluster_id, "c1");
+    }
+
+    #[test]
+    fn test_srf_header_fits_slot() {
+        // Largest possible values: bincode 1 uses fixed-width integers, so this is
+        // also the size of every header.
+        let header = SRFHeader::new_multi_document(
+            u64::MAX,
+            u32::MAX,
+            u64::MAX,
+            u64::MAX,
+            u64::MAX,
+            u64::MAX,
+            u64::MAX,
+            u64::MAX,
+        );
+        let size = bincode::serialized_size(&header).unwrap() as usize;
+        assert!(
+            size <= SRF_HEADER_SIZE,
+            "header is {size} bytes, slot is {SRF_HEADER_SIZE}"
+        );
+    }
+
+    #[test]
+    fn test_srf_file_layout_starts_rules_after_header_slot() {
+        let temp_file = NamedTempFile::new().unwrap();
+        let file_path = temp_file.path();
+        let rules = vec![create_test_rule("rule1", 8)];
+
+        {
+            let mut writer = SRFWriter::new(file_path).unwrap();
+            writer.write_compiled_rules(&rules).unwrap();
+        }
+
+        let bytes = std::fs::read(file_path).unwrap();
+        let header_len = bincode::serialized_size(&SRFHeader::new(0, 0, 0, 0)).unwrap() as usize;
+        // Header first, then zero padding up to the slot boundary.
+        assert_eq!(&bytes[..8], SRF_MAGIC);
+        assert!(bytes[header_len..SRF_HEADER_SIZE].iter().all(|&b| b == 0));
+        // The first rule's length prefix and data sit intact right after the slot.
+        let rule_data = bincode::serialize(&rules[0]).unwrap();
+        let prefix = (rule_data.len() as u32).to_le_bytes();
+        assert_eq!(&bytes[SRF_HEADER_SIZE..SRF_HEADER_SIZE + 4], &prefix);
+        assert_eq!(
+            &bytes[SRF_HEADER_SIZE + 4..SRF_HEADER_SIZE + 4 + rule_data.len()],
+            &rule_data[..]
+        );
+    }
+
+    #[test]
+    fn test_srf_multi_document_round_trip() {
+        use crate::multi_document::{
+            DerivationMethod, DocumentType, RuleProvenance, SourceDocument,
+        };
+        use chrono::Utc;
+
+        let temp_file = NamedTempFile::new().unwrap();
+        let file_path = temp_file.path();
+
+        let rules = vec![create_test_rule("rule1", 16), create_test_rule("rule2", 16)];
+        let source_documents = vec![SourceDocument {
+            document_id: "fca-cobs".to_string(),
+            document_title: "FCA COBS".to_string(),
+            document_type: DocumentType::PrimaryRegulation,
+            authority: "FCA".to_string(),
+            jurisdiction: "UK".to_string(),
+            version: "1".to_string(),
+            effective_date: None,
+            file_path: "cobs.pdf".to_string(),
+            document_hash: "abc123".to_string(),
+            processing_timestamp: Utc::now(),
+            language: "en".to_string(),
+            document_hierarchy: None,
+        }];
+        let mut rule_provenance = HashMap::new();
+        rule_provenance.insert(
+            "rule1".to_string(),
+            RuleProvenance {
+                rule_id: "rule1".to_string(),
+                source_documents: vec![],
+                primary_source: "fca-cobs".to_string(),
+                derivation_method: DerivationMethod::DirectExtraction,
+                confidence_sources: HashMap::new(),
+                conflict_resolutions: vec![],
+                last_updated: Utc::now(),
+                update_reason: None,
+            },
+        );
+
+        {
+            let mut writer = SRFWriter::new(file_path).unwrap();
+            writer
+                .write_compiled_rules_with_sources(&rules, &source_documents, &rule_provenance)
+                .unwrap();
+        }
+
+        let reader = SRFReader::new(file_path).unwrap();
+        let stats = reader.stats();
+        assert_eq!(stats.rule_count, 2);
+        assert_eq!(stats.source_document_count, 1);
+        assert!(stats.has_multi_document_data);
+
+        let doc = reader.get_source_document("fca-cobs").unwrap();
+        assert_eq!(doc.document_title, "FCA COBS");
+        assert_eq!(
+            reader.get_rule_provenance("rule1").unwrap().primary_source,
+            "fca-cobs"
+        );
+
+        for id in ["rule1", "rule2"] {
+            let rule = reader.load_rule_by_id(id).unwrap().unwrap();
+            assert_eq!(rule.rule_id, id);
+            assert_eq!(rule.embedding, rules[0].embedding);
+        }
+    }
+
+    #[test]
+    fn test_srf_reader_rejects_version_1_file() {
+        // Version 1 put rule data at byte 64; its files cannot be trusted.
+        let mut header = SRFHeader::new(1, 0, 0, 0);
+        header.version = 1;
+        let mut bytes = bincode::serialize(&header).unwrap();
+        bytes.resize(SRF_HEADER_SIZE + 16, 0);
+
+        let header = SRFReader::read_header(&bytes).unwrap();
+        let err = header.validate().unwrap_err();
+        assert!(
+            matches!(
+                err,
+                crate::errors::RegulogError::SrfFormat(SrfError::UnsupportedVersion { version: 1 })
+            ),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn test_srf_reader_rejects_file_shorter_than_header_slot() {
+        let bytes = vec![0u8; SRF_HEADER_SIZE - 1];
+        assert!(SRFReader::read_header(&bytes).is_err());
     }
 
     #[test]
