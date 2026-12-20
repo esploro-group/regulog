@@ -17,11 +17,11 @@ If the regulog tools are missing, stop: say so, point to the setup guide (https:
    - The user's own rules: `rules_file` with a JSON list of `{id, text}`.
    - "Show me what regulog does": call `run_demo` and summarise each step's verdict.
 2. **Gather the inputs.** Put the exact draft or action in `text`. Build `client_profile` only from what the user told you (`is_retail`, `knowledge_score` 1-5, `risk_tolerance` low/medium/high, `liquid_assets`, `age`). For a carveout pack, call `describe_rule_pack` and pass in `facts` only what the user confirmed. Never guess a fact to get a better verdict.
-3. **Check.** Call `check_action`. Add `save_proof_to` (for example `regulog-proofs`) when the user wants a record.
+3. **Check.** Call `check_action`. Add `save_proof_to` (for example `regulog-proofs`) when the user wants a record. It returns a compact summary by default; pass `detail: "full"` only when you need every finding, the `derivation_steps` or each unknown fact by name.
 4. **Report**, quoting the tool output:
    - the verdict in plain words, first;
-   - for `blocked`: each rule in `regulations_cited` and what the violation means (`violations`, `derivation_steps`);
-   - for carveout packs: the verbatim provisions from `result.carveout.findings`, the `decision_id` and `pack_digest`;
+   - for `blocked`: each rule in `regulations_cited` and what the violation means (`violations`; `derivation_steps` with `detail: "full"`);
+   - for carveout packs: the verbatim provisions from `cited_provisions` (with `detail: "full"`: `result.carveout.findings`), the `decision_id` and `pack_digest`;
    - for `escalated`: the `escalation_reasons`. If facts are unknown, group them into a few plain questions for the user rather than listing every id;
    - `profile_defaults`: fields you did not supply, which are not evidence;
    - the `proof_id` (and the proof file path, if saved).

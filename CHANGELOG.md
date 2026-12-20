@@ -20,6 +20,13 @@ has been published to PyPI or crates.io yet.
   `mcp` extra of `regulog-cli` (Python 3.10+). `regulog-cli` also gains a `carveout`
   extra. Setup for Claude Code, Codex, Cursor and Gemini CLI:
   `documentation/docs/integrations/agent-harnesses.md`.
+- **`check_action` returns a compact summary by default**: a new `detail` argument
+  (`"summary"`, the default, or `"full"`). The summary keeps the verdict, the rules cited,
+  violations, escalation reasons with unknown facts grouped by prefix and counted,
+  `profile_defaults` and `proof_id`, and for carveout packs `decision_id`, `pack_digest` and
+  the cited provisions' text: about 5 KB instead of 55 KB for
+  `carveout:uk-financial-promotion`. `detail="full"` returns the full verdict JSON as
+  before (#62).
 
 ### Fixed (correctness and fail-open bugs)
 - PDF rule extraction keeps the full section reference (for example, `4.12A.1 R`

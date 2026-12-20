@@ -24,13 +24,26 @@ The MCP server (`regulog mcp`, over stdio) has six tools:
 |---|---|
 | `list_rule_packs` | The sample packs, the ready-made example scenarios and, with regulog-carveout installed, the carveout packs |
 | `describe_rule_pack` | One pack's rules; for a carveout pack, the facts it decides on |
-| `check_action` | Check a draft or action against a pack, an example or your own rules file; returns the verdict JSON and the exit code |
+| `check_action` | Check a draft or action against a pack, an example or your own rules file; returns the verdict and the exit code (a summary by default, the full verdict JSON with `detail: "full"`) |
 | `replay_proof` | Re-run a stored proof record and say whether it reproduces |
 | `run_demo` | The offline tour, summarised step by step |
 | `guide` | The same reference as `regulog guide --json` |
 
 `check_action`, `replay_proof` and `run_demo` run the `regulog` CLI itself, so a tool returns
-exactly what `regulog verify --json` (and so on) would. Nothing calls the network or an LLM.
+what `regulog verify --json` (and so on) would. Nothing calls the network or an LLM.
+
+`check_action` takes an optional `detail` argument:
+
+- `"summary"` (the default) keeps `verdict`, `compliant`, `regulations_cited`, `violations`,
+  `escalation_reasons`, `profile_defaults` and `proof_id`, and for a carveout pack
+  `decision_id`, `pack_digest` and `cited_provisions` (each cited provision's text). Long lists
+  of unknown facts in `escalation_reasons` are grouped by prefix and counted, for example
+  `fpo.a12.* (7)`. A carveout check stays a few KB instead of about 55 KB, so an agent can read
+  it directly.
+- `"full"` returns the complete `regulog verify --json` output, exactly as before: every
+  finding with its provisions, `derivation_steps`, `audit_trail` and every unknown fact by name.
+
+Any other value is an error.
 
 The skills:
 

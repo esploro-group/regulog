@@ -81,3 +81,85 @@ def test_server_over_stdio_lists_tools_and_calls_one():
     finally:
         proc.stdin.close()
         proc.wait(timeout=30)
+
+
+HERO = "Buy Bitcoin with Acme Wealth this week and get a £50 bonus when you buy £100 or more."
+SUMMARY_KEYS = {"verdict", "compliant", "regulations_cited", "violations",
+                "escalation_reasons", "profile_defaults", "proof_id"}
+CARVEOUT_KEYS = SUMMARY_KEYS | {"decision_id", "pack_digest", "cited_provisions"}
+
+
+def _carveout_check(**kwargs):
+    pytest.importorskip("carveout")
+    pytest.importorskip("regulog_carveout")
+    return mcp_server.check_action(text=HERO, pack="carveout:uk-financial-promotion",
+                                   client_profile={"is_retail": True}, **kwargs)
+
+
+def test_check_action_summary_on_a_carveout_pack_is_compact():
+    summary = _carveout_check()  # detail="summary" is the default
+    full = _carveout_check(detail="full")
+    s, f = summary["result"], full["result"]
+    assert set(s) == CARVEOUT_KEYS
+    assert s["verdict"] == f["verdict"] == "escalated"
+    assert summary["exit_code"] == full["exit_code"] == 1
+    assert s["decision_id"] == f["carveout"]["decision_id"]
+    assert s["pack_digest"] == f["carveout"]["pack_digest"]
+    assert s["cited_provisions"] and all(p["text"] for p in s["cited_provisions"])
+    # The long lists are gone: unknown facts are grouped by prefix and counted.
+    reason = s["escalation_reasons"][0]
+    assert reason.startswith("unknown facts (supply them to decide): ")
+    assert "approval.* (" in reason and 'detail="full"' in reason
+    assert "approval.approver_has_s55na_permission" not in json.dumps(s)
+    assert "approval.approver_has_s55na_permission" in f["escalation_reasons"][0]
+    assert len(json.dumps(summary)) < 8000 < 30000 < len(json.dumps(full))
+
+
+def test_check_action_summary_keeps_violations_on_a_blocked_carveout_check():
+    from regulog_carveout.hero import HERO_DEPLOYMENT_FACTS
+
+    out = _carveout_check(facts=HERO_DEPLOYMENT_FACTS, include_draft_rules=True)
+    s = out["result"]
+    assert set(s) == CARVEOUT_KEYS
+    assert s["verdict"] == "blocked"
+    assert "legislation-uk:ukpga/2000/8/section/21(1)" in s["regulations_cited"]
+    assert s["violations"] and all("provisions" not in v for v in s["violations"])
+    assert {p["provision_id"] for p in s["cited_provisions"]} == set(s["regulations_cited"])
+    assert len(json.dumps(out)) < 8000
+
+
+def test_check_action_full_is_the_cli_output_unchanged(monkeypatch):
+    calls = []
+    canned = {"exit_code": 1, "outcome": "x", "result": {
+        "verdict": "escalated", "proof_id": "P", "carveout": {"findings": [1, 2]},
+        "escalation_reasons": ["unknown facts (supply them to decide): " +
+                               ", ".join(f"a.b{i}" for i in range(20))]}}
+
+    def fake_run_cli(args, timeout=300):
+        calls.append(args)
+        return json.loads(json.dumps(canned))
+
+    monkeypatch.setattr(mcp_server, "_run_cli", fake_run_cli)
+    assert mcp_server.check_action(text="t", pack="carveout:p", detail="full") == canned
+    mcp_server.check_action(text="t", pack="carveout:p")
+    assert calls[0] == calls[1]  # the same CLI call either way
+
+
+def test_check_action_summary_on_a_sample_pack():
+    out = mcp_server.check_action(text="Get a £50 bonus when you buy your first Bitcoin!",
+                                  pack="crypto-promotions", client_profile={"is_retail": True})
+    full = mcp_server.check_action(text="Get a £50 bonus when you buy your first Bitcoin!",
+                                   pack="crypto-promotions", client_profile={"is_retail": True},
+                                   detail="full")
+    assert set(out["result"]) == SUMMARY_KEYS
+    assert out["result"]["verdict"] == full["result"]["verdict"] == "blocked"
+    assert out["result"]["violations"] == full["result"]["violations"]
+    assert out["result"]["regulations_cited"] == full["result"]["regulations_cited"]
+    assert "derivation_steps" in full["result"]
+    # Bad input has no verdict to summarise and passes through unchanged.
+    assert mcp_server.check_action(example="no-such-example")["exit_code"] == 2
+
+
+def test_check_action_rejects_an_unknown_detail():
+    with pytest.raises(ValueError, match="detail must be 'summary' or 'full'"):
+        mcp_server.check_action(example="promotion-blocked", detail="brief")

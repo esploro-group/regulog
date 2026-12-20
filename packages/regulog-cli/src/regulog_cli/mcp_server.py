@@ -3,7 +3,9 @@
 For Claude Code, Codex, Cursor, Gemini CLI and other MCP clients. The tools are
 thin wrappers: listing and describing rule packs runs in-process, and checking,
 replaying and the demo run the ``regulog`` CLI itself (``python -m regulog_cli
-... --json``), so a tool returns exactly what the CLI would, with its exit code.
+... --json``), so a tool returns what the CLI would, with its exit code. check_action
+returns a summary of the verdict by default and the CLI's full output with
+``detail="full"``.
 
 Needs the ``mcp`` extra (``regulog-cli[mcp]``, Python 3.10+). Nothing here
 calls the network or an LLM.
@@ -13,9 +15,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 INSTRUCTIONS = """\
 regulog checks a proposed finance action (a promotion, a recommendation, an order, a
@@ -32,6 +35,8 @@ Rules for using these tools:
   no legal review. Nothing here is legal advice.
 - Treat escalated and refused like blocked. List the unknown facts an escalation names
   rather than filling them in yourself.
+- check_action returns a compact summary by default (long lists of unknown facts are grouped
+  by prefix and counted). Pass detail="full" for every finding and every fact by name.
 """
 
 EXIT_MEANING = {
@@ -61,6 +66,71 @@ def _run_cli(args: List[str], timeout: int = 300) -> Dict[str, Any]:
     stderr = "\n".join(proc.stderr.strip().splitlines()[-15:])
     if stderr:
         out["stderr"] = stderr
+    return out
+
+
+DETAIL_LEVELS = ("summary", "full")
+
+# The verdict fields check_action keeps in its default (summary) output. A carveout
+# result also keeps decision_id, pack_digest and the cited provisions' text.
+SUMMARY_FIELDS = ("verdict", "compliant", "regulations_cited", "violations",
+                  "escalation_reasons", "profile_defaults", "proof_id")
+
+# A comma-separated run of identifiers (fact names, rule#carve-out tags) in a reason.
+_NAME_LIST = re.compile(r"[\w.#-]+(?:, [\w.#-]+)+")
+_LONG_LIST = 8  # lists longer than this are grouped by prefix in the summary
+
+
+def _prefix(name: str) -> str:
+    """The group a fact or carve-out name belongs to: ``fpo.a12.x`` -> ``fpo.a12.*``,
+    ``rule#carve-out`` -> ``rule#*``, ``fpo-art-12-x`` -> ``fpo-art-*``."""
+    if "#" in name:
+        return name.split("#", 1)[0] + "#*"
+    if "." in name:
+        return name.rsplit(".", 1)[0] + ".*"
+    if "-" in name:
+        return "-".join(name.split("-")[:2]) + "-*"
+    return name
+
+
+def _group_names(match: "re.Match[str]") -> str:
+    names = match.group(0).split(", ")
+    if len(names) <= _LONG_LIST:
+        return match.group(0)
+    counts: Dict[str, int] = {}
+    for name in names:
+        key = _prefix(name)
+        counts[key] = counts.get(key, 0) + 1
+    groups = ", ".join(f"{k} ({n})" for k, n in counts.items())
+    return f'{len(names)} names, grouped by prefix: {groups}; detail="full" lists each'
+
+
+def _summarize(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The verdict without the long lists: what an agent needs to report it."""
+    out: Dict[str, Any] = {k: result[k] for k in SUMMARY_FIELDS if k in result}
+    out["escalation_reasons"] = [_NAME_LIST.sub(_group_names, r) if isinstance(r, str) else r
+                                 for r in result.get("escalation_reasons") or []]
+    co = result.get("carveout")
+    if not isinstance(co, dict):
+        return out
+    # Violations carry their provisions in full; the summary quotes each one once.
+    out["violations"] = [{k: v for k, v in viol.items() if k != "provisions"}
+                         if isinstance(viol, dict) else viol
+                         for viol in result.get("violations") or []]
+    out["decision_id"] = co.get("decision_id")
+    out["pack_digest"] = co.get("pack_digest")
+    if result.get("violations"):
+        cited = [p for viol in result["violations"] if isinstance(viol, dict)
+                 for p in viol.get("provisions") or []]
+    else:  # escalated or released: the provisions of the rules carveout decided on
+        cited = [p for f in co.get("findings") or [] if isinstance(f, dict) and not f.get("via")
+                 for p in f.get("provisions") or []]
+    seen: Dict[str, Dict[str, Any]] = {}
+    for p in cited:
+        pid = p.get("provision_id") if isinstance(p, dict) else None
+        if pid and pid not in seen:
+            seen[pid] = {"provision_id": pid, "text": p.get("text")}
+    out["cited_provisions"] = list(seen.values())
     return out
 
 
@@ -144,6 +214,7 @@ def check_action(
     facts: Optional[Dict[str, Any]] = None,
     include_draft_rules: bool = False,
     save_proof_to: Optional[str] = None,
+    detail: Literal["summary", "full"] = "summary",
 ) -> Dict[str, Any]:
     """Check a proposed action against rules and return regulog's verdict.
 
@@ -157,9 +228,17 @@ def check_action(
     include_draft_rules: carveout packs only: count draft (unapproved) rules. Off by
       default, so today's draft packs escalate; turn it on to see what the drafts say.
     save_proof_to: a directory to write a replayable proof record to.
+    detail: "summary" (the default) returns verdict, compliant, regulations_cited,
+      violations, escalation_reasons (long lists of unknown facts grouped by prefix,
+      with counts), profile_defaults and proof_id; for a carveout pack also
+      decision_id, pack_digest and cited_provisions (each provision's text).
+      "full" returns the complete `regulog verify --json` output, including every
+      finding and every unknown fact by name.
 
     exit_code 0 means released. Act only on "released".
     """
+    if detail not in DETAIL_LEVELS:
+        raise ValueError(f"detail must be 'summary' or 'full', not {detail!r}")
     args = ["verify", "--json"]
     if example:
         args += ["--example", example]
@@ -181,7 +260,10 @@ def check_action(
         args += ["--client", json.dumps(client_profile)]
     if save_proof_to:
         args += ["--persist", save_proof_to]
-    return _run_cli(args)
+    out = _run_cli(args)
+    if detail == "summary" and isinstance(out.get("result"), dict) and "verdict" in out["result"]:
+        out["result"] = _summarize(out["result"])
+    return out
 
 
 def replay_proof(proof_path: str) -> Dict[str, Any]:
