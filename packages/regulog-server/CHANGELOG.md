@@ -2,6 +2,13 @@
 
 All notable changes to `regulog-server` are recorded here.
 
+## [Unreleased]
+
+### Fixed
+- Restricted `ClientProfileModel.risk_tolerance` to `Literal["low", "medium", "high"]`
+  so invalid risk tolerance values are rejected with HTTP 422 and the enum is
+  advertised in the generated OpenAPI schema ([#16](https://github.com/esploro-group/regulog/issues/16)).
+
 ## [0.3.0] - 2026-04-29
 
 Initial extraction as part of the Phase 5 modular workspace rollout.

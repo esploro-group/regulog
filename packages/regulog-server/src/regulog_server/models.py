@@ -14,7 +14,7 @@ values).
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -37,7 +37,7 @@ class ClientProfileModel(BaseModel):
     knowledge_score: Optional[int] = Field(default=None, ge=1, le=5)
     liquid_assets: Optional[int] = Field(default=None, ge=0)
     age: Optional[int] = Field(default=None, ge=0, le=130)
-    risk_tolerance: Optional[str] = Field(default=None)
+    risk_tolerance: Optional[Literal["low", "medium", "high"]] = Field(default=None)
     is_retail: Optional[bool] = Field(default=None)
 
 

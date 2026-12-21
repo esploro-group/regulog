@@ -132,3 +132,37 @@ def test_missing_knowledge_score_is_escalated_not_released(client):
     assert body["verdict"] == "escalated"
     assert "knowledge_score" in body["profile_defaults"]
     assert any("knowledge_score" in reason for reason in body["escalation_reasons"])
+
+
+def test_risk_tolerance_rejects_unknown_value_and_advertises_enum_in_openapi(client):
+    bad = client.post("/v1/verify", json={
+        "scenario": "Buy Bitcoin",
+        "client_profile": {"risk_tolerance": "yolo"},
+        "rules": [SUITABILITY_RULE],
+    })
+    assert bad.status_code == 422, bad.text
+
+    for valid in ("low", "medium", "high"):
+        ok = client.post("/v1/verify", json={
+            "scenario": "Buy Bitcoin",
+            "client_profile": {"risk_tolerance": valid},
+            "rules": [SUITABILITY_RULE],
+        })
+        assert ok.status_code == 200, ok.text
+
+    omitted = client.post("/v1/verify", json={
+        "scenario": "Buy Bitcoin",
+        "client_profile": {"knowledge_score": 4},
+        "rules": [SUITABILITY_RULE],
+    })
+    assert omitted.status_code == 200, omitted.text
+    assert "risk_tolerance" in omitted.json()["profile_defaults"]
+
+    schema = client.get("/openapi.json")
+    assert schema.status_code == 200, schema.text
+    prop = schema.json()["components"]["schemas"]["ClientProfileModel"]["properties"]["risk_tolerance"]
+    enum_values = prop.get("enum") or next(
+        (branch["enum"] for branch in prop.get("anyOf", []) if "enum" in branch),
+        None,
+    )
+    assert enum_values == ["low", "medium", "high"]
