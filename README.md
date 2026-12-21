@@ -261,6 +261,8 @@ to the OpenAPI docs. Everything runs offline against the bundled sample packs.
 The first two rows have runnable examples. The trading and KYC/AML rows describe how you would
 wire regulog in; there is no ready-made rule pack for them yet.
 
+**A proof record for every trade proposal.** [shadowdesk](https://github.com/esploro-group/shadowdesk) writes a regulog proof record (`make_proof_record`, `write_proof`) for each agent proposal and the risk gate's answer, and hashes it into its journal so `shadowdesk verify` can check the files later.
+
 ---
 
 ## How it works
