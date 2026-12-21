@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [langchain, langgraph, crewai, autogen, claude]
+        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework]
         resolution: [locked, latest]
         python: ["3.12"]
         include:
@@ -37,6 +37,7 @@ jobs:
           - { framework: crewai, packages: "crewai" }
           - { framework: autogen, packages: "autogen-agentchat autogen-core autogen-ext" }
           - { framework: claude, packages: "claude-agent-sdk" }
+          - { framework: agent-framework, packages: "agent-framework-core", test_module: agent_framework }
     env:
       # The tests run offline; make sure no real key is ever picked up.
       OPENAI_API_KEY: ""
@@ -67,7 +68,7 @@ jobs:
         run: >
           .venv/bin/python -m pytest -rs
           packages/regulog-integrations/tests/test_gate.py
-          packages/regulog-integrations/tests/test_e2e_${{ matrix.framework }}.py
+          packages/regulog-integrations/tests/test_e2e_${{ matrix.test_module || matrix.framework }}.py
           packages/regulog-integrations/tests/test_docs.py
           -p no:cacheprovider
           --junitxml=report.xml

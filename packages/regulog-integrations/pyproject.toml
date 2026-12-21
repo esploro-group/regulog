@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "regulog-integrations"
 version = "0.3.0"
-description = "Framework adapters for regulog — LangChain, LangGraph, CrewAI, AutoGen, and Claude Agent SDK bindings around the verification kernel"
+description = "Framework adapters for regulog — LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, and Claude Agent SDK bindings around the verification kernel"
 authors = [{ name = "Esploro Group", email = "contact@esploro.group" }]
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
@@ -60,7 +60,11 @@ autogen = [
 claude = [
     "claude-agent-sdk>=0.1.63; python_version >= '3.10'",
 ]
+agent-framework = [
+    "agent-framework-core==1.29.0; python_version >= '3.11'",
+]
 all = [
+    "agent-framework-core==1.29.0; python_version >= '3.11'",
     "langchain>=0.1.0",
     "langchain-community>=0.0.20",
     "langgraph>=0.0.30",

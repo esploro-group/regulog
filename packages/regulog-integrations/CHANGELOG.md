@@ -5,6 +5,7 @@ All notable changes to `regulog-integrations` are recorded here. Format: [Keep a
 ## [Unreleased]
 
 ### Added
+- Microsoft Agent Framework adapter: `RegulogFunctionMiddleware` checks each function call with regulog before it runs, and `RegulogApprovalAudit` records each tool-approval decision as a regulog proof record (#82).
 - LangGraph: configure the retrieval `top_k` when building the compliance graph (default 5), or override it in the graph state per invocation. Fixes #14.
 - `regulog_integrations.base.ComplianceGate`: `gate.guard(fn)` wraps an action so it only runs when regulog releases it; works as a LangChain, LangGraph `ToolNode`, CrewAI or AutoGen tool. Also `verify_payload`, `format_verdict`, `ComplianceBlocked`.
 - Claude Agent SDK: `RegulogToolGuard`, a `PreToolUse` hook that denies a tool call unless regulog releases it. `RegulogMcpServer.sdk_server()` builds a real in-process MCP server (`create_sdk_mcp_server`); `RegulogAgentOptions(mcp_server=..., guard=...)` wires both in.

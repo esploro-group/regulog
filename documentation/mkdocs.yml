@@ -91,6 +91,7 @@ nav:
     - LangGraph: integrations/langgraph.md
     - CrewAI: integrations/crewai.md
     - AutoGen: integrations/autogen.md
+    - Microsoft Agent Framework: integrations/agent-framework.md
     - Claude Agent SDK: integrations/claude-sdk.md
     - Coding agents (Claude Code, Codex): integrations/agent-harnesses.md
     - carveout rule packs: carveout.md

@@ -27,6 +27,7 @@ DOCS = {
         "langchain", "langgraph", "crewai", "autogen_agentchat", "claude_agent_sdk"],
     "README.md": [],
     "documentation/docs/integrations/index.md": [],
+    "documentation/docs/integrations/agent-framework.md": ["agent_framework"],
     "documentation/docs/integrations/langchain.md": ["langchain"],
     "documentation/docs/integrations/langgraph.md": ["langgraph"],
     "documentation/docs/integrations/crewai.md": ["crewai"],

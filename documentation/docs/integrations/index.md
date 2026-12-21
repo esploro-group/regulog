@@ -12,13 +12,14 @@
 
     [Try it in a minute](../getting-started/try-it.md) walks through the same steps.
 
-regulog ships adapters for five Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
+regulog ships adapters for six Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
 
 | Framework | Install | Adapter doc |
 | --- | --- | --- |
 | **LangChain** | `pip install "regulog-integrations[langchain]"` | [LangChain →](langchain.md) |
 | **LangGraph** | `pip install "regulog-integrations[langgraph]"` | [LangGraph →](langgraph.md) |
 | **CrewAI** | `pip install "regulog-integrations[crewai]"` | [CrewAI →](crewai.md) |
+| **Microsoft Agent Framework** | `uv sync --package regulog-integrations --extra agent-framework` (Python 3.11+) | [Microsoft Agent Framework →](agent-framework.md) |
 | **AutoGen** | `pip install "regulog-integrations[autogen]"` (Python 3.10+) | [AutoGen →](autogen.md) |
 | **Claude Agent SDK** | `pip install "regulog-integrations[claude]"` (Python 3.10+) | [Claude Agent SDK →](claude-sdk.md) |
 
@@ -37,6 +38,7 @@ Every adapter is tested end to end against the real framework package, with no A
 | LangChain | `langchain` 1.2.7 / `langchain-core` 1.2.7 (locked); 1.7.0 / 1.9.5 (newest) | Tool (`RegulogComplianceTool`, a `BaseTool`); action guard (`ComplianceGate` + `StructuredTool`) | Yes: `langchain.agents.create_agent` driven by `GenericFakeChatModel` | No: scripted tool calls | Verified |
 | LangGraph | `langgraph` 1.0.7 (locked); 1.3.3 (newest) | Graph nodes (`build_compliance_graph`); action guard in the prebuilt `ToolNode` | Yes: compiled graphs, `invoke` and `ainvoke` | No: regulog's graph has no LLM node; the `ToolNode` graph uses a deterministic tool-calling node | Verified |
 | CrewAI | `crewai` 1.9.0 (locked); 1.15.52 (newest) | Tools (`RegulogComplianceCrewTool`, `RegulogSearchCrewTool`); action guard (`ComplianceGate` + `crewai.tools.tool`) | Yes: `Crew.kickoff()` driven by a scripted `crewai.BaseLLM` | No: scripted ReAct turns | Verified |
+| Microsoft Agent Framework | `agent-framework-core` 1.29.0 (pinned) | Function middleware for tool checks and agent middleware for approval records | Yes, `Agent.run()` with a scripted chat client | Scripted calls only | Verified offline on Python 3.12 |
 | AutoGen | `autogen-agentchat` 0.7.5, `autogen-ext` 0.7.5 (locked and newest) | `FunctionTool`s on an `AssistantAgent`; action guard (`ComplianceGate` + `FunctionTool`) | Yes: `AssistantAgent.run()` driven by `ReplayChatCompletionClient` | No: replayed function calls | Verified (ported from the 0.2 API, [#22](https://github.com/esploro-group/regulog/issues/22)) |
 | Claude Agent SDK | `claude-agent-sdk` 0.1.71 (locked); 0.2.195 (newest) | `PreToolUse` hook (`RegulogToolGuard`); in-process MCP server (`RegulogMcpServer`) | Partly: a real `ClaudeSDKClient` runs the hook and MCP server through the SDK's control protocol; a scripted transport plays the Claude Code CLI | No; the CLI applying the `deny` decision is not exercised either | Verified at the SDK boundary |
 

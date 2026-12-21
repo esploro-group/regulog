@@ -1,6 +1,7 @@
 """regulog framework integrations.
 
 Provides adapters for major Python agent frameworks:
+- Microsoft Agent Framework (``regulog_integrations.agent_framework``)
 - LangChain (``regulog_integrations.langchain``)
 - LangGraph (``regulog_integrations.langgraph``)
 - CrewAI (``regulog_integrations.crewai``)
@@ -16,6 +17,12 @@ __version__ = "0.3.0"
 __all__ = ["__version__"]
 
 # Lazy imports — each integration is only loaded when its extras are installed
+try:
+    from regulog_integrations import agent_framework as _agent_framework  # noqa: F401
+    __all__.append("agent_framework")
+except ImportError:
+    pass
+
 try:
     from regulog_integrations import langchain as _langchain  # noqa: F401
     __all__.append("langchain")
