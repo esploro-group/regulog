@@ -114,6 +114,12 @@ open-source finance tools.
 
 Use them together: carveout decides, regulog wires the decision into the agent.
 
+**Related: [regllm](https://github.com/esploro-group/regllm).** If the agent behind a regulog gate
+runs on a model you fine-tuned on regulation text, regllm can build that model's training and test
+data and score its answers on citations and Yes/No verdicts before you deploy it. The two cover
+different steps: regllm tests the model before deployment, and regulog checks each action the agent
+takes at run time. A good regllm score is not a reason to remove the gate.
+
 <!-- doctest: carveout -->
 ```python
 from regulog_carveout import CarveoutVerifier                  # carveout: the rulebook
