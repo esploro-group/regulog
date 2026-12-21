@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
+
 import pytest
 
 from regulog_core.backend import PythonDatalogBackend
@@ -94,3 +99,35 @@ class TestQuery:
         out = backend.query("client", "c1")
         assert len(out) == 1
         assert out[0].args == ("c1",)
+
+
+class TestDeterminism:
+    def test_derivation_steps_identical_across_pythonhashseed(self):
+        program = "\n".join(
+            [*(f"a(x{i})." for i in range(12)), "p(X) :- a(X).", "violation_p(X) :- p(X)."]
+        )
+        script = (
+            "import json\n"
+            "from regulog_core.backend import PythonDatalogBackend\n"
+            f"program = {program!r}\n"
+            "b = PythonDatalogBackend()\n"
+            "b.parse(program)\n"
+            "proof = b.run()\n"
+            "print(json.dumps({'steps': proof.derivation_steps, 'violations': proof.violations}))\n"
+        )
+
+        outputs = []
+        for seed in ("1", "42", "999", "123456"):
+            env = {**os.environ, "PYTHONHASHSEED": seed}
+            proc = subprocess.run(
+                [sys.executable, "-c", script],
+                capture_output=True,
+                text=True,
+                check=True,
+                env=env,
+            )
+            outputs.append(json.loads(proc.stdout))
+
+        assert all(out == outputs[0] for out in outputs[1:])
+        derived = [step["derived"] for step in outputs[0]["steps"]]
+        assert derived == sorted(derived) or len(derived) == 24

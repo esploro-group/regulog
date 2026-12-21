@@ -102,22 +102,34 @@ class PythonDatalogBackend:
         iteration = 0
         while iteration < self.max_iterations:
             new_facts: Set[Fact] = set()
+            iteration_steps: List[Tuple[Fact, Rule, Dict[str, str]]] = []
             for rule in self.rules:
                 substitutions = self._match_rule(rule, derived)
                 for subst in substitutions:
                     new_fact = self._substitute(rule.head, subst)
                     if new_fact not in derived:
                         new_facts.add(new_fact)
-                        proof.derivation_steps.append(
-                            {
-                                "rule": str(rule),
-                                "substitution": subst,
-                                "derived": str(new_fact),
-                            }
-                        )
+                        iteration_steps.append((new_fact, rule, subst))
 
             if not new_facts:
                 break
+
+            iteration_steps.sort(
+                key=lambda item: (
+                    item[0].predicate,
+                    item[0].args,
+                    str(item[1]),
+                    tuple(sorted(item[2].items())),
+                )
+            )
+            for new_fact, rule, subst in iteration_steps:
+                proof.derivation_steps.append(
+                    {
+                        "rule": str(rule),
+                        "substitution": subst,
+                        "derived": str(new_fact),
+                    }
+                )
 
             derived.update(new_facts)
             iteration += 1
@@ -131,11 +143,12 @@ class PythonDatalogBackend:
         if not rule.body:
             return [{}]
 
+        sorted_facts = sorted(facts, key=lambda f: (f.predicate, f.args))
         substitutions: List[Dict[str, str]] = [{}]
         for atom in rule.body:
             new_subs: List[Dict[str, str]] = []
             for subst in substitutions:
-                for fact in facts:
+                for fact in sorted_facts:
                     if fact.predicate != atom.predicate:
                         continue
                     if len(fact.args) != len(atom.args):
@@ -146,6 +159,7 @@ class PythonDatalogBackend:
             substitutions = new_subs
             if not substitutions:
                 break
+        substitutions.sort(key=lambda s: tuple(sorted(s.items())))
         return substitutions
 
     @staticmethod
@@ -178,7 +192,7 @@ class PythonDatalogBackend:
     def _extract_violations(facts: Set[Fact]) -> List[Dict[str, Any]]:
         """Convenience: every derived fact whose predicate starts with ``violation``."""
         out: List[Dict[str, Any]] = []
-        for f in facts:
+        for f in sorted(facts, key=lambda fact: (fact.predicate, fact.args)):
             if f.predicate.lower().startswith("violation"):
                 out.append(
                     {
@@ -199,7 +213,10 @@ class PythonDatalogBackend:
         empty positions are wildcards.
         """
         results: List[Fact] = []
-        for f in self.facts | self.derived_facts:
+        for f in sorted(
+            self.facts | self.derived_facts,
+            key=lambda fact: (fact.predicate, fact.args),
+        ):
             if f.predicate != predicate:
                 continue
             if len(f.args) != len(args):
