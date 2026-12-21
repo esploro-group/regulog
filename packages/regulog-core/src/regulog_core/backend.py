@@ -69,25 +69,82 @@ class PythonDatalogBackend:
                 continue
             self._parse_line(stripped)
 
+    @staticmethod
+    def _split_top_level(text: str, *, allow_empty: bool = False) -> List[str]:
+        """Split ``text`` on commas at parenthesis depth zero outside quotes."""
+        stripped = text.strip()
+        if not stripped:
+            if allow_empty:
+                return []
+            raise ValueError(f"Empty atom in rule body: {text}")
+
+        parts: List[str] = []
+        current: List[str] = []
+        depth = 0
+        quote: Optional[str] = None
+        escaped = False
+
+        for ch in stripped:
+            if escaped:
+                current.append(ch)
+                escaped = False
+                continue
+            if quote is not None:
+                current.append(ch)
+                if ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+                current.append(ch)
+            elif ch == "(":
+                depth += 1
+                current.append(ch)
+            elif ch == ")":
+                depth -= 1
+                if depth < 0:
+                    raise ValueError(f"Unbalanced parentheses in: {text}")
+                current.append(ch)
+            elif ch == "," and depth == 0:
+                part = "".join(current).strip()
+                if not part:
+                    raise ValueError(f"Empty item in: {text}")
+                parts.append(part)
+                current = []
+            else:
+                current.append(ch)
+
+        if quote is not None:
+            raise ValueError(f"Unterminated string in: {text}")
+        if depth != 0:
+            raise ValueError(f"Unbalanced parentheses in: {text}")
+        tail = "".join(current).strip()
+        if not tail:
+            raise ValueError(f"Empty item in: {text}")
+        parts.append(tail)
+        return parts
+
     def _parse_line(self, line: str) -> None:
         if line.endswith("."):
             line = line[:-1]
         if ":-" in line:
             head_str, body_str = line.split(":-", 1)
             head = self._parse_atom(head_str.strip())
-            body_atoms = [self._parse_atom(a.strip()) for a in body_str.split(",")]
+            body_atoms = [self._parse_atom(a) for a in self._split_top_level(body_str)]
             self.add_rule(Rule(head=head, body=body_atoms))
         else:
             self.add_fact(self._parse_atom(line))
 
-    @staticmethod
-    def _parse_atom(atom_str: str) -> Fact:
+    @classmethod
+    def _parse_atom(cls, atom_str: str) -> Fact:
         """Parse ``predicate(args)`` into a ``Fact``."""
         match = re.match(r"(\w+)\s*\(([^)]*)\)", atom_str)
         if not match:
             raise ValueError(f"Invalid atom: {atom_str}")
         predicate = match.group(1)
-        args_raw = match.group(2).split(",")
+        args_raw = cls._split_top_level(match.group(2), allow_empty=True)
         args = tuple(a.strip().strip("\"'") for a in args_raw if a.strip())
         return Fact(predicate=predicate, args=args)
 

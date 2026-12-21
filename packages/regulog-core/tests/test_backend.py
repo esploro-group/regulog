@@ -83,6 +83,47 @@ class TestParser:
         with pytest.raises(ValueError):
             backend.parse("not a valid atom")
 
+    def test_parse_multi_argument_body_atoms(self):
+        backend = PythonDatalogBackend()
+        backend.parse(
+            """
+            holds(c1, wallet_a).
+            restricted(wallet_a).
+            violation_hold(Client, Asset) :- holds(Client, Asset), restricted(Asset).
+            """
+        )
+        proof = backend.run()
+        derived = {(f.predicate, f.args) for f in proof.derived_facts}
+        assert ("violation_hold", ("c1", "wallet_a")) in derived
+        assert any(v["predicate"] == "violation_hold" for v in proof.violations)
+
+    def test_parse_multi_argument_body_atoms_with_quoted_comma(self):
+        backend = PythonDatalogBackend()
+        backend.parse(
+            """
+            note("a, b", ok).
+            flag(X) :- note(X, ok).
+            """
+        )
+        assert Fact("note", ("a, b", "ok")) in backend.facts
+        assert len(backend.rules) == 1
+        assert backend.rules[0].body == [Fact("note", ("X", "ok"))]
+        proof = backend.run()
+        assert ("flag", ("a, b",)) in {(f.predicate, f.args) for f in proof.derived_facts}
+
+    @pytest.mark.parametrize(
+        "program",
+        [
+            "p(X) :- a(X, b(Y).",
+            "p(X) :- a(X), .",
+            'p(X) :- a("unterminated).',
+        ],
+    )
+    def test_parse_rejects_malformed_rule_body(self, program: str):
+        backend = PythonDatalogBackend()
+        with pytest.raises(ValueError):
+            backend.parse(program)
+
 
 class TestQuery:
     def test_query_returns_matching_facts(self):
