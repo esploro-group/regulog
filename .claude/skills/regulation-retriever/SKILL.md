@@ -1,3 +1,8 @@
+---
+name: regulation-retriever
+description: Find the financial regulations that apply to an investment scenario by semantic search over the indexed rule base, returning regulation text, IDs and relevance scores. Use when the regulog agent needs to know which rules apply to a client's request (product, amount, retail or professional) before generating a proof.
+---
+
 # regulation-retriever
 
 Retrieve relevant financial regulations for a given investment scenario using semantic search.

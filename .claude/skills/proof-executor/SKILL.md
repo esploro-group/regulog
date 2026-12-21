@@ -1,3 +1,8 @@
+---
+name: proof-executor
+description: Run generated Datalog and Squirrel proof code against the client facts and return the violations, with both engines' results compared for consistency. Use when the regulog agent has generated a compliance proof and needs to verify it and get a compliant or non-compliant result.
+---
+
 # proof-executor
 
 Execute generated compliance proof code and extract violations.

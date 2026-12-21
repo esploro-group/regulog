@@ -1,3 +1,8 @@
+---
+name: compliance-proof-generator
+description: Generate Datalog and Squirrel proof code that shows whether an investment scenario complies with the retrieved regulations, and check its syntax. Use when the regulog agent has a scenario, a client profile and the applicable regulations and needs a machine-checkable compliance proof before running it.
+---
+
 # compliance-proof-generator
 
 Generate formal Datalog and Squirrel code that proves compliance or non-compliance for a given scenario.

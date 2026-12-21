@@ -62,6 +62,24 @@ jobs:
       - name: Check plugin manifests and skills
         run: python3 scripts/ci/check_plugin.py
 
+  skill-lint:
+    # Optional, non-blocking: agentskillspro's skillsdbg, built from a pinned commit
+    # (its npm and crates.io packages are not published yet). Not a required check.
+    name: skillsdbg (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      SKILLSDBG_REV: 515323989123c5d8e72a26c5b37e1c0a664e4b3e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build skillsdbg at the pinned commit
+        run: >
+          cargo install --git https://github.com/agentskillspro/skillsdbg
+          --rev "$SKILLSDBG_REV" --locked skillsdbg
+      - name: skillsdbg check
+        run: skillsdbg check . --format github
+
   rust:
     name: regulog-core (Rust)
     runs-on: ubuntu-latest

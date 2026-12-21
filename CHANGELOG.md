@@ -29,6 +29,11 @@ has been published to PyPI or crates.io yet.
   before (#62).
 
 ### Fixed (correctness and fail-open bugs)
+- **The four `.claude/skills/` skills have front matter** ([#95](https://github.com/esploro-group/regulog/issues/95)): `name` and a "Use when"
+  description, so Claude Code no longer shows only the folder name. `check_plugin.py`
+  now checks `.claude/skills/` too, and `regulog-check`'s description says when to use
+  it rather than carveout's `carveout-check`. A new advisory CI job (`continue-on-error`)
+  runs skillsdbg built from a pinned commit.
 - PDF rule extraction keeps the full section reference (for example, `4.12A.1 R`
   instead of `4.12A`) ([#51](https://github.com/esploro-group/regulog/issues/51)).
 - **A missing client-profile field no longer decides a verdict**

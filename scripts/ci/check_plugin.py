@@ -5,7 +5,8 @@
 
 Checks that the manifests parse and agree, that every skill has a SKILL.md
 with a `name` matching its folder and a `description`, and that every command
-has a description. `claude plugin validate .` is the full check; this one runs
+has a description. The project skills in `.claude/skills/` (the ones
+`RegulogAgentOptions.DEFAULT_SKILLS` loads) get the same front matter check. `claude plugin validate .` is the full check; this one runs
 in CI without the claude CLI.
 """
 
@@ -16,6 +17,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXPECTED_SKILLS = {"regulog-check", "regulog-guard-agent", "regulog-audit"}
+EXPECTED_PROJECT_SKILLS = {
+    "regulation-retriever",
+    "compliance-proof-generator",
+    "proof-executor",
+    "response-grounding",
+}
 errors = []
 
 
@@ -39,8 +46,33 @@ def frontmatter(rel):
     for line in m.group(1).splitlines():
         key, sep, value = line.partition(":")
         if sep and not line.startswith(" "):
-            fields[key.strip()] = value.strip()
+            value = value.strip()
+            # A plain (unquoted) YAML value may not contain ": " or " #";
+            # strict YAML readers reject the first and truncate at the second.
+            if value[:1] not in ("'", '"', "|", ">") and (": " in value or " #" in value):
+                errors.append(f"{rel}: {key.strip()} is not valid YAML; quote the value")
+            fields[key.strip()] = value
     return fields, m.group(2)
+
+
+def check_skills(folder, expected):
+    path = os.path.join(ROOT, folder)
+    found = set(os.listdir(path)) if os.path.isdir(path) else set()
+    for missing in sorted(expected - found):
+        errors.append(f"{folder}/{missing}/SKILL.md is missing")
+    for skill in sorted(found):
+        rel = f"{folder}/{skill}/SKILL.md"
+        if not os.path.isfile(os.path.join(ROOT, rel)):
+            errors.append(f"{rel} is missing")
+            continue
+        fields, body = frontmatter(rel)
+        if fields.get("name") != skill:
+            errors.append(f"{rel}: name {fields.get('name')!r} does not match its folder")
+        if not fields.get("description"):
+            errors.append(f"{rel}: no description")
+        if len(body.splitlines()) > 150:
+            errors.append(f"{rel}: over 150 lines; link to the docs instead of copying them")
+    return found
 
 
 plugin = load(".claude-plugin/plugin.json")
@@ -65,22 +97,8 @@ if not server:
 elif "regulog" not in " ".join([server.get("command", "")] + server.get("args", [])):
     errors.append(".mcp.json: the regulog server does not run regulog")
 
-skills_dir = os.path.join(ROOT, "skills")
-found = set(os.listdir(skills_dir)) if os.path.isdir(skills_dir) else set()
-for missing in sorted(EXPECTED_SKILLS - found):
-    errors.append(f"skills/{missing}/SKILL.md is missing")
-for skill in sorted(found):
-    rel = f"skills/{skill}/SKILL.md"
-    if not os.path.isfile(os.path.join(ROOT, rel)):
-        errors.append(f"{rel} is missing")
-        continue
-    fields, body = frontmatter(rel)
-    if fields.get("name") != skill:
-        errors.append(f"{rel}: name {fields.get('name')!r} does not match its folder")
-    if not fields.get("description"):
-        errors.append(f"{rel}: no description")
-    if len(body.splitlines()) > 150:
-        errors.append(f"{rel}: over 150 lines; link to the docs instead of copying them")
+found = check_skills("skills", EXPECTED_SKILLS)
+project_skills = check_skills(".claude/skills", EXPECTED_PROJECT_SKILLS)
 
 commands_dir = os.path.join(ROOT, "commands")
 for cmd in sorted(os.listdir(commands_dir)) if os.path.isdir(commands_dir) else []:
@@ -90,4 +108,7 @@ for cmd in sorted(os.listdir(commands_dir)) if os.path.isdir(commands_dir) else 
 if errors:
     print("\n".join("FAIL " + e for e in errors))
     sys.exit(1)
-print(f"ok   plugin {name}: {len(found)} skills, manifests and .mcp.json parse")
+print(
+    f"ok   plugin {name}: {len(found)} skills, {len(project_skills)} project skills, "
+    "manifests and .mcp.json parse"
+)

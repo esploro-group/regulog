@@ -1,3 +1,8 @@
+---
+name: response-grounding
+description: Write a client-facing reply that uses only the proof result, so every claim cites a regulation ID or proof element. Use when the regulog agent has a verified compliance result and needs to explain to the user why an investment is or is not allowed.
+---
+
 # response-grounding
 
 Generate a natural language response that is strictly grounded in proof elements.
