@@ -7,12 +7,16 @@ runnable that takes tools. Invoke them the LangChain way:
 
 To guard an action tool (only run it when regulog releases it), wrap the
 function with :class:`regulog_integrations.base.ComplianceGate` and pass it to
-``langchain_core.tools.tool`` / ``StructuredTool.from_function``.
+``langchain_core.tools.tool`` / ``StructuredTool.from_function``. On
+LangChain 1.x, :class:`RegulogToolMiddleware` does the same for every tool
+call an agent makes: pass it to ``create_agent(..., middleware=[...])`` and a
+call regulog does not release never runs.
 
 Optional dependency: ``pip install regulog-integrations[langchain]``
 """
 
-from typing import Any, Dict, List, Mapping, Optional, Type
+import json
+from typing import Any, Callable, Collection, Dict, List, Mapping, Optional, Type
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +24,7 @@ from regulog_integrations.base import BaseRegulogTool  # noqa: F401  (re-exporte
 from regulog_integrations.base import (
     ComplianceGate,
     _run_sync,
+    error_payload,
     format_verdict,
     verify_payload,
 )
@@ -33,7 +38,21 @@ except ImportError:
     LANGCHAIN_AVAILABLE = False
     BaseTool = object
 
+try:
+    from langchain.agents.middleware import AgentMiddleware
+    from langchain_core.messages import ToolMessage
+
+    LANGCHAIN_MIDDLEWARE_AVAILABLE = True
+except ImportError:
+    LANGCHAIN_MIDDLEWARE_AVAILABLE = False
+    AgentMiddleware = object
+    ToolMessage = None
+
 _INSTALL_HINT = "LangChain is not installed. Install it with: pip install regulog-integrations[langchain]"
+_MIDDLEWARE_INSTALL_HINT = (
+    "LangChain middleware needs langchain>=1.0. Install it with: "
+    'pip install "regulog-integrations[langchain]"'
+)
 
 
 class ComplianceInput(BaseModel):
@@ -220,9 +239,96 @@ class RegulogComplianceChain:
         return {"response": format_verdict(result), "regulations": regulations, **result}
 
 
+class RegulogToolMiddleware(AgentMiddleware):
+    """LangChain 1.x middleware that checks each tool call before it runs.
+
+    Pass it to ``create_agent(..., middleware=[RegulogToolMiddleware(gate)])``
+    and every tool call is verified with regulog first. A call is only handed
+    to the tool when the verdict is ``released``; otherwise the tool does not
+    run and the model gets an error ``ToolMessage`` with the verdict text,
+    which cites the rules that fired and the proof ID.
+
+    ``describe(tool_name, args)`` returns the scenario to verify; by default
+    the call's ``scenario`` argument is used, or else the tool name and JSON
+    arguments. The client profile is the gate's pinned profile, else the
+    call's ``client_profile`` argument. ``tools`` names the tools to check;
+    ``None`` (the default) checks every tool.
+
+    The middleware fails closed: an exception while describing the call or
+    checking it blocks the call, and the decision is recorded in
+    ``gate.decisions`` either way.
+    """
+
+    def __init__(
+        self,
+        gate: Optional[ComplianceGate] = None,
+        describe: Optional[Callable[[str, Dict[str, Any]], str]] = None,
+        tools: Optional[Collection[str]] = None,
+    ):
+        if not LANGCHAIN_MIDDLEWARE_AVAILABLE:
+            raise ImportError(_MIDDLEWARE_INSTALL_HINT)
+        super().__init__()
+        self.gate = gate or ComplianceGate()
+        self.describe = describe
+        # Not ``self.tools``: AgentMiddleware reserves that for tools the
+        # middleware itself provides to the agent.
+        self._checked_tools = set(tools) if tools is not None else None
+
+    def _scenario(self, name: str, args: Dict[str, Any]) -> str:
+        if self.describe is not None:
+            return self.describe(name, args)
+        if isinstance(args.get("scenario"), str):
+            return args["scenario"]
+        return f"{name}({json.dumps(args, sort_keys=True, default=str)})"
+
+    def _blocked(self, request: Any, payload: Dict[str, Any]) -> Any:
+        return ToolMessage(
+            content=format_verdict(payload),
+            tool_call_id=request.tool_call["id"],
+            name=request.tool_call["name"],
+            status="error",
+        )
+
+    def _checked(self, name: str) -> bool:
+        return self._checked_tools is None or name in self._checked_tools
+
+    async def awrap_tool_call(self, request: Any, handler: Callable[..., Any]) -> Any:
+        """Check the call with regulog; only a released call reaches the tool."""
+        name = request.tool_call["name"]
+        if not self._checked(name):
+            return await handler(request)
+        args = request.tool_call.get("args") or {}
+        try:
+            scenario = self._scenario(name, args)
+            payload = await self.gate.acheck(scenario, args.get("client_profile"))
+        except Exception as exc:  # fail closed
+            payload = error_payload(f"could not check the action: {exc}")
+            self.gate.decisions.append({"scenario": None, **payload})
+        if payload.get("compliant") and payload.get("verdict") == "released":
+            return await handler(request)
+        return self._blocked(request, payload)
+
+    def wrap_tool_call(self, request: Any, handler: Callable[..., Any]) -> Any:
+        """Sync form of :meth:`awrap_tool_call`."""
+        name = request.tool_call["name"]
+        if not self._checked(name):
+            return handler(request)
+        args = request.tool_call.get("args") or {}
+        try:
+            scenario = self._scenario(name, args)
+            payload = self.gate.check(scenario, args.get("client_profile"))
+        except Exception as exc:  # fail closed
+            payload = error_payload(f"could not check the action: {exc}")
+            self.gate.decisions.append({"scenario": None, **payload})
+        if payload.get("compliant") and payload.get("verdict") == "released":
+            return handler(request)
+        return self._blocked(request, payload)
+
+
 __all__ = [
     "ComplianceGate",
     "RegulogComplianceTool",
+    "RegulogToolMiddleware",
     "RegulogRegulationRetriever",
     "RegulogDatalogExecutor",
     "RegulogComplianceChain",
