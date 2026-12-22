@@ -26,6 +26,7 @@ from fastapi import FastAPI
 import regulog_core
 
 from regulog_server.middleware import install_middleware
+from regulog_server.middleware.auth import load_api_keys
 from regulog_server.routes import register_routes
 from regulog_server.settings import ServerSettings
 from regulog_server.storage.proofs import proof_store_from_url
@@ -66,6 +67,11 @@ def create_app(settings: Optional[ServerSettings] = None) -> FastAPI:
 
     # Entry-point discovery only — does not invoke any factory yet.
     app.state.rule_packs = regulog_core.discover_rule_packs()
+
+    # Starlette builds the middleware stack lazily, on the first request, so
+    # validate the api_keys configuration here to fail at boot instead.
+    if (settings.auth_mode or "none").lower() == "api_keys":
+        load_api_keys(settings)
 
     install_middleware(app, settings)
     register_routes(app)

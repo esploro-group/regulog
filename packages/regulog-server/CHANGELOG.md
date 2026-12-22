@@ -4,6 +4,17 @@ All notable changes to `regulog-server` are recorded here.
 
 ## [Unreleased]
 
+### Added
+- `auth_mode=api_keys`: per-client API keys, configured as SHA-256 digests via
+  `REGULOG_SERVER_API_KEYS` (JSON) and/or `REGULOG_SERVER_API_KEYS_FILE`, each
+  with a `client_id` and scopes (`verify`, `proofs:read`, `proofs:replay`,
+  `rule-packs:read`, `metrics:read`, `admin`). Scopes are enforced per route
+  (missing or unknown key 401, missing scope 403). Proofs are stamped with
+  `owner_client_id` and only their owner or an `admin` key can list, read or
+  replay them. `REGULOG_SERVER_PROTECT_METRICS` puts `/v1/metrics` behind auth.
+  `none`, `bearer` and `mtls` behave as before
+  ([#46](https://github.com/esploro-group/regulog/issues/46)).
+
 ### Fixed
 - Restricted `ClientProfileModel.risk_tolerance` to `Literal["low", "medium", "high"]`
   so invalid risk tolerance values are rejected with HTTP 422 and the enum is

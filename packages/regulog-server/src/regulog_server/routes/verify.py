@@ -29,6 +29,7 @@ from regulog_core import (
     make_proof_record,
 )
 
+from regulog_server.middleware.auth import proof_owner, require_scope, stamp_owner
 from regulog_server.middleware.metrics import (
     PROOF_STORE_OPS,
     VERIFY_DURATION,
@@ -196,6 +197,7 @@ async def _verify_one(
     rule_packs: Dict[str, Any],
     proof_store: Any,
     settings: ServerSettings,
+    owner: Optional[str] = None,
 ) -> Tuple[VerifyResponse, Dict[str, Any] | None]:
     regulations, backend = _resolve_pack(body, rule_packs)
     if backend is None and (body.facts is not None or not body.require_approved):
@@ -250,6 +252,7 @@ async def _verify_one(
             record = _build_proof_record(
                 body=body, regulations=regulations, response=response,
             )
+        stamp_owner(record, owner)
         try:
             await proof_store.put(record)
             PROOF_STORE_OPS.labels(op="put", outcome="success").inc()
@@ -264,6 +267,7 @@ async def _verify_one(
     "/verify",
     response_model=VerifyResponse,
     summary="Verify a single scenario against a rule pack or inline rules",
+    dependencies=[require_scope("verify")],
 )
 async def verify(body: VerifyRequest, request: Request) -> VerifyResponse:
     state = request.app.state
@@ -273,6 +277,7 @@ async def verify(body: VerifyRequest, request: Request) -> VerifyResponse:
         rule_packs=state.rule_packs,
         proof_store=state.proof_store,
         settings=state.settings,
+        owner=proof_owner(request),
     )
     return response
 
@@ -281,12 +286,14 @@ async def verify(body: VerifyRequest, request: Request) -> VerifyResponse:
     "/verify:batch",
     response_model=BatchVerifyResponse,
     summary="Verify a list of scenarios concurrently",
+    dependencies=[require_scope("verify")],
 )
 async def verify_batch(
     body: BatchVerifyRequest, request: Request,
 ) -> BatchVerifyResponse:
     state = request.app.state
     semaphore = asyncio.Semaphore(state.settings.batch_concurrency)
+    owner = proof_owner(request)
 
     async def _bounded(req: VerifyRequest) -> VerifyResponse:
         async with semaphore:
@@ -296,6 +303,7 @@ async def verify_batch(
                 rule_packs=state.rule_packs,
                 proof_store=state.proof_store,
                 settings=state.settings,
+                owner=owner,
             )
             return response
 

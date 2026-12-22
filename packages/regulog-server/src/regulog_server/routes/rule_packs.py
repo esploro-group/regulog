@@ -13,6 +13,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, HTTPException, Request, status
 
+from regulog_server.middleware.auth import require_scope
 from regulog_server.models import (
     RulePackDetail,
     RulePackSummary,
@@ -21,7 +22,7 @@ from regulog_server.models import (
 from regulog_server.routes.verify import _extract_regulations_from_pack, _load_pack
 
 
-router = APIRouter(tags=["rule-packs"])
+router = APIRouter(tags=["rule-packs"], dependencies=[require_scope("rule-packs:read")])
 
 
 def _summarise(pack_id: str, factory: Any) -> RulePackSummary:

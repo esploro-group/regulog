@@ -41,11 +41,14 @@ Environment variables (all prefixed `REGULOG_SERVER_`):
 | `REGULOG_SERVER_PROOF_STORE` | `fs:///tmp/regulog/proofs` | `fs://`, `s3://`, or `postgres://` URL |
 | `REGULOG_SERVER_PERSIST_PROOFS` | `true` | Default for unspecified `persist` flags |
 | `REGULOG_SERVER_BATCH_CONCURRENCY` | `16` | Bound for `asyncio.gather` in batch endpoint |
-| `REGULOG_SERVER_AUTH_MODE` | `none` | `none`, `bearer`, or `mtls` |
+| `REGULOG_SERVER_AUTH_MODE` | `none` | `none`, `bearer`, `mtls`, or `api_keys` |
 | `REGULOG_SERVER_AUTH_TOKEN` | `None` | Required when `auth_mode=bearer` |
 | `REGULOG_SERVER_MTLS_TRUSTED_PROXIES` | `[]` | Required when `auth_mode=mtls`: proxy IPs/CIDRs (JSON list) whose `X-Client-Cert` is believed |
 | `REGULOG_SERVER_MTLS_PROXY_SECRET` | `None` | Optional shared secret the proxy sends in `X-Regulog-Proxy-Secret` |
 | `REGULOG_SERVER_MTLS_ALLOWED_FINGERPRINTS` | `[]` | Optional SHA-256 fingerprints of client certificates to admit (JSON list) |
+| `REGULOG_SERVER_API_KEYS` | `[]` | `auth_mode=api_keys`: JSON list of `{client_id, key_sha256, scopes}` |
+| `REGULOG_SERVER_API_KEYS_FILE` | `None` | `auth_mode=api_keys`: path to a JSON file of keys (combined with `API_KEYS`) |
+| `REGULOG_SERVER_PROTECT_METRICS` | `false` | Require credentials for `/v1/metrics` (in `api_keys` mode, the `metrics:read` scope) |
 | `REGULOG_SERVER_ALLOW_EMPTY_PACK_SET` | `false` | Allow `/v1/readyz` to return 200 with no installed packs |
 | `REGULOG_SERVER_CORS_ORIGINS` | `[]` | Permitted origins (JSON list) |
 
@@ -70,7 +73,89 @@ that set it:
 - The proxy must strip any `X-Client-Cert` sent by the client, and the server port
   must not be reachable except through the proxy.
 
-Health and metrics endpoints stay public in every mode.
+Health endpoints stay public in every mode. `/v1/metrics` is public too unless
+`REGULOG_SERVER_PROTECT_METRICS=true`, which makes it need the bearer token, the
+client certificate, or (in `api_keys` mode) a key with the `metrics:read` scope.
+It has no effect with `auth_mode=none`.
+
+## Several clients: `auth_mode=api_keys`
+
+When several desks or products share one server, give each its own API key with
+only the scopes it needs. Each client sends its key as
+`Authorization: Bearer <key>`. The server stores only the SHA-256 digest of each
+key, never the key itself.
+
+| Scope | Lets the client |
+| --- | --- |
+| `verify` | `POST /v1/verify`, `POST /v1/verify:batch` (and the `/v1/samples` verify, ingest and run routes) |
+| `proofs:read` | `GET /v1/proofs`, `GET /v1/proofs/{id}` for its own proofs |
+| `proofs:replay` | `POST /v1/proofs/{id}/replay` (and `/v1/samples/proofs/{id}/replay`) for its own proofs |
+| `rule-packs:read` | `GET /v1/rule-packs`, `GET /v1/rule-packs/{id}`, `GET /v1/regimes`, `GET /v1/samples...` |
+| `metrics:read` | `GET /v1/metrics`, when `PROTECT_METRICS` is on |
+| `admin` | Everything above, for every client's proofs (for an auditor or operator) |
+
+1. Make a random key for each client and hash it:
+
+   ```bash
+   KEY=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+   printf %s "$KEY" | sha256sum    # or: regulog_server.middleware.auth.hash_api_key(KEY)
+   ```
+
+2. Give the key to the client over a secure channel and put only the digest in
+   a keys file (or in `REGULOG_SERVER_API_KEYS` as the same JSON list):
+
+   ```json
+   {"keys": [
+     {"client_id": "equities-desk", "key_sha256": "<64 hex chars>",
+      "scopes": ["verify", "proofs:read", "proofs:replay", "rule-packs:read"]},
+     {"client_id": "crypto-app", "key_sha256": "<64 hex chars>", "scopes": ["verify"]},
+     {"client_id": "compliance-audit", "key_sha256": "<64 hex chars>", "scopes": ["admin"]},
+     {"client_id": "prometheus", "key_sha256": "<64 hex chars>", "scopes": ["metrics:read"]}
+   ]}
+   ```
+
+3. Start the server:
+
+   ```bash
+   REGULOG_SERVER_AUTH_MODE=api_keys \
+   REGULOG_SERVER_API_KEYS_FILE=/etc/regulog/keys.json \
+   REGULOG_SERVER_PROTECT_METRICS=true \
+   python -m regulog_server
+   ```
+
+How it behaves:
+
+- No key, or a key that matches no digest: **401**. A known key without the
+  route's scope: **403**. The scope check comes before any proof lookup.
+- A proof stored by a client is stamped with its `client_id` (the
+  `owner_client_id` field of the record). Only that client, or an `admin` key,
+  can read, list or replay it; to anyone else it is a **404**, the same as a
+  proof that does not exist. Proofs made before `api_keys` mode was turned on
+  have no owner and are visible to `admin` keys only.
+- `GET /v1/proofs` for a non-admin client filters the 500 most recent records
+  down to its own, so a client whose proofs are older than that sees fewer.
+- A malformed keys file, an unknown scope, a bad digest or a duplicated
+  `client_id` or digest stops the server at start-up. With no keys at all,
+  every protected request gets 500 (misconfigured).
+- Paths without a scope of their own, such as the local UI's static files,
+  need any valid key.
+- To rotate a key, add the new digest under a new `client_id`, move the client
+  over, then remove the old entry and restart. Revoking is removing the entry
+  and restarting.
+
+Threat model, briefly. API keys protect against callers that can reach the port
+but hold no key, and keep clients that share a server apart: one client cannot
+see or replay another's proofs, or call routes outside its scopes. The digests
+are compared with `hmac.compare_digest` against every configured entry, so
+response timing does not reveal how close a guess was. The keys file holds
+only digests, so reading it does not give an attacker a working key (use long
+random keys, since a short one could be guessed from its digest). Keys are
+bearer secrets: anyone holding one acts as that client, so serve the API over
+TLS (at a reverse proxy) and keep keys out of logs and URLs. Anyone who can
+write to the proof store, or edit the keys file or environment, is outside
+this model. `admin` keys see every client's proofs; give them out sparingly.
+There are no per-client rate limits. OIDC/JWT is not supported yet; put an
+authenticating proxy in front if you need single sign-on.
 
 ## Endpoints
 

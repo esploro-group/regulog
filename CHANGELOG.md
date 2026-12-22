@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- regulog-server `auth_mode=api_keys`: several clients, each with its own API key stored only as a SHA-256 digest, a client id and scopes (`verify`, `proofs:read`, `proofs:replay`, `rule-packs:read`, `metrics:read`, `admin`), enforced per route (401/403). Stored proofs are scoped to the client that made them. New `protect_metrics` setting puts `/v1/metrics` behind auth. Existing modes are unchanged (#46).
 - Microsoft Agent Framework adapter: `RegulogFunctionMiddleware` checks each function call with regulog before it runs, and `RegulogApprovalAudit` records each tool-approval decision as a regulog proof record (#82).
 - **A Claude Code and Codex plugin** (`.claude-plugin/`, `.mcp.json`, `skills/`,
   `commands/`): install with `claude plugin marketplace add esploro-group/regulog` and

@@ -18,11 +18,12 @@ from typing import Any, Dict, Iterable, List, Set
 
 from fastapi import APIRouter, Request
 
+from regulog_server.middleware.auth import require_scope
 from regulog_server.models import RegimeSummary, RegimesList
 from regulog_server.routes.verify import _extract_regulations_from_pack
 
 
-router = APIRouter(tags=["regimes"])
+router = APIRouter(tags=["regimes"], dependencies=[require_scope("rule-packs:read")])
 
 
 def _as_list(value: Any) -> List[str]:

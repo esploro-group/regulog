@@ -22,6 +22,11 @@ from fastapi import APIRouter, HTTPException, Request, status
 
 from regulog_core import content_hash_rule_pack
 
+from regulog_server.middleware.auth import (
+    can_access_proof,
+    current_principal,
+    require_scope,
+)
 from regulog_server.middleware.metrics import PROOF_STORE_OPS
 from regulog_server.models import (
     ClientProfileModel,
@@ -35,6 +40,16 @@ from regulog_server.routes.verify import _verify_one
 
 
 router = APIRouter(tags=["proofs"])
+
+#: Upper bound on the records scanned when filtering the list by owner.
+_LIST_SCAN_LIMIT = 500
+
+
+def _not_found(proof_id: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"proof {proof_id!r} not found",
+    )
 
 
 def _proof_summary(record: Dict[str, Any]) -> Dict[str, Any]:
@@ -61,10 +76,19 @@ def _proof_summary(record: Dict[str, Any]) -> Dict[str, Any]:
     "/proofs",
     response_model=ProofList,
     summary="List the most recent stored proof records",
+    dependencies=[require_scope("proofs:read")],
 )
 async def list_proofs(request: Request, limit: int = 50) -> ProofList:
     limit = max(1, min(limit, 500))
-    records = await request.app.state.proof_store.list(limit=limit)
+    principal = current_principal(request)
+    if principal is None or principal.is_admin:
+        records = await request.app.state.proof_store.list(limit=limit)
+    else:
+        # api_keys mode: only the caller's own proofs. Scan a bounded window
+        # of recent records, then filter, so other clients' records never
+        # leave the server.
+        scanned = await request.app.state.proof_store.list(limit=_LIST_SCAN_LIMIT)
+        records = [r for r in scanned if can_access_proof(request, r)][:limit]
     PROOF_STORE_OPS.labels(op="list", outcome="success").inc()
     return ProofList(proofs=[_proof_summary(r) for r in records])
 
@@ -73,6 +97,7 @@ async def list_proofs(request: Request, limit: int = 50) -> ProofList:
     "/proofs/{proof_id}",
     response_model=ProofResponse,
     summary="Fetch a stored proof record by id",
+    dependencies=[require_scope("proofs:read")],
 )
 async def get_proof(proof_id: str, request: Request) -> ProofResponse:
     proof_store = request.app.state.proof_store
@@ -83,10 +108,12 @@ async def get_proof(proof_id: str, request: Request) -> ProofResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if record is None:
         PROOF_STORE_OPS.labels(op="get", outcome="miss").inc()
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"proof {proof_id!r} not found",
-        )
+        raise _not_found(proof_id)
+    if not can_access_proof(request, record):
+        # Same answer as a missing proof, so ids of other clients' proofs
+        # cannot be probed.
+        PROOF_STORE_OPS.labels(op="get", outcome="miss").inc()
+        raise _not_found(proof_id)
     PROOF_STORE_OPS.labels(op="get", outcome="success").inc()
     return ProofResponse(proof_id=proof_id, record=record)
 
@@ -125,6 +152,7 @@ def _verdict_equal(persisted: Dict[str, Any], recomputed: Dict[str, Any]) -> boo
     "/proofs/{proof_id}/replay",
     response_model=ReplayResponse,
     summary="Re-evaluate a stored proof and compare verdicts",
+    dependencies=[require_scope("proofs:replay")],
 )
 async def replay_proof(proof_id: str, request: Request) -> ReplayResponse:
     state = request.app.state
@@ -135,10 +163,10 @@ async def replay_proof(proof_id: str, request: Request) -> ReplayResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if record is None:
         PROOF_STORE_OPS.labels(op="replay", outcome="miss").inc()
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"proof {proof_id!r} not found",
-        )
+        raise _not_found(proof_id)
+    if not can_access_proof(request, record):
+        PROOF_STORE_OPS.labels(op="replay", outcome="miss").inc()
+        raise _not_found(proof_id)
 
     if (record.get("inputs") or {}).get("kind") == "regulog.carveout/v1":
         return await _replay_carveout(record)

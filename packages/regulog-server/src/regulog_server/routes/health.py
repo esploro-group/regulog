@@ -18,6 +18,7 @@ import asyncio
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 
+from regulog_server.middleware.auth import require_scope
 from regulog_server.middleware.metrics import render_metrics
 from regulog_server.models import HealthStatus
 
@@ -79,6 +80,7 @@ async def readyz(request: Request) -> Response:
     "/metrics",
     summary="Prometheus exposition",
     include_in_schema=False,
+    dependencies=[require_scope("metrics:read")],
 )
 async def metrics() -> Response:
     return render_metrics()

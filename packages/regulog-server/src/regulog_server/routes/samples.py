@@ -27,6 +27,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from regulog_core import samples
 from regulog_core.samples import tour
 
+from regulog_server.middleware.auth import (
+    can_access_proof,
+    proof_owner,
+    require_scope,
+    stamp_owner,
+)
 from regulog_server.middleware.metrics import PROOF_STORE_OPS
 from regulog_server.models import ClientProfileModel
 
@@ -83,7 +89,7 @@ async def _persist(request: Request, record: Dict[str, Any], persist: bool) -> b
     if not (persist and request.app.state.settings.persist_proofs):
         return False
     try:
-        await request.app.state.proof_store.put(record)
+        await request.app.state.proof_store.put(stamp_owner(record, proof_owner(request)))
         PROOF_STORE_OPS.labels(op="put", outcome="success").inc()
         return True
     except Exception:
@@ -109,7 +115,12 @@ async def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
                             detail="internal error (see the server log)") from None
 
 
-@router.get("", summary="Sample packs, scenarios and adapter snippets for the UI")
+_READ = [require_scope("rule-packs:read")]
+_VERIFY = [require_scope("verify")]
+
+
+@router.get("", summary="Sample packs, scenarios and adapter snippets for the UI",
+            dependencies=_READ)
 async def index() -> Dict[str, Any]:
     return {
         "disclaimer": samples.DISCLAIMER,
@@ -121,13 +132,15 @@ async def index() -> Dict[str, Any]:
     }
 
 
-@router.get("/packs/{pack_id}", summary="A sample pack with its rules and Datalog")
+@router.get("/packs/{pack_id}", summary="A sample pack with its rules and Datalog",
+            dependencies=_READ)
 async def pack_detail(pack_id: str) -> Dict[str, Any]:
     pack = await _call(samples.get_pack, pack_id)
     return samples.pack_summary(pack, with_rules=True)
 
 
-@router.post("/verify", summary="Verify a ready-made scenario or your own text")
+@router.post("/verify", summary="Verify a ready-made scenario or your own text",
+             dependencies=_VERIFY)
 async def verify(body: SampleVerifyRequest, request: Request) -> Dict[str, Any]:
     sc = None
     if body.scenario_id:
@@ -158,18 +171,20 @@ async def verify(body: SampleVerifyRequest, request: Request) -> Dict[str, Any]:
     return out
 
 
-@router.post("/retrieve", summary="Which rules retrieval returns for a query, and why")
+@router.post("/retrieve", summary="Which rules retrieval returns for a query, and why",
+             dependencies=_READ)
 async def retrieve(body: RetrieveRequest) -> Dict[str, Any]:
     return await _call(tour.retrieve, body.pack_id, body.query, body.top_k)
 
 
-@router.post("/proofs/{proof_id}/replay", summary="Replay a stored sample-pack proof record")
+@router.post("/proofs/{proof_id}/replay", summary="Replay a stored sample-pack proof record",
+             dependencies=[require_scope("proofs:replay")])
 async def replay(proof_id: str, request: Request) -> Dict[str, Any]:
     try:
         record = await request.app.state.proof_store.get(proof_id)
     except ValueError:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="invalid proof id") from None
-    if record is None:
+    if record is None or not can_access_proof(request, record):
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="proof not found")
     if (record.get("inputs") or {}).get("kind") != samples.RECORD_KIND:
         raise HTTPException(
@@ -179,13 +194,15 @@ async def replay(proof_id: str, request: Request) -> Dict[str, Any]:
     return await _call(samples.replay, record)
 
 
-@router.post("/adapter-run", summary="Run a LangGraph agent whose tool call regulog gates")
+@router.post("/adapter-run", summary="Run a LangGraph agent whose tool call regulog gates",
+             dependencies=_VERIFY)
 async def adapter_run() -> Dict[str, Any]:
     return await _call(tour.adapter_run)
 
 
 @router.post("/carveout-run",
-             summary="An AI adviser's send_promotion call checked against a carveout pack")
+             summary="An AI adviser's send_promotion call checked against a carveout pack",
+             dependencies=_VERIFY)
 async def carveout_run(body: CarveoutRunRequest, request: Request) -> Dict[str, Any]:
     out = await _call(tour.carveout_run, body.text, require_approved=body.require_approved)
     record = out.pop("record")
@@ -194,7 +211,8 @@ async def carveout_run(body: CarveoutRunRequest, request: Request) -> Dict[str, 
     return out
 
 
-@router.post("/ingest", summary="Regulation text to candidate rules and Datalog skeletons")
+@router.post("/ingest", summary="Regulation text to candidate rules and Datalog skeletons",
+             dependencies=_VERIFY)
 async def ingest(body: IngestRequest) -> Dict[str, Any]:
     return await _call(tour.ingest, body.text, mode=body.mode)
 
