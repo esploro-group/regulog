@@ -1,0 +1,41 @@
+name: API compatibility
+
+on:
+  pull_request:
+    branches: [main]
+    # labeled and unlabeled: adding the breaking-change label re-runs the check.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oasdiff:
+    name: no breaking changes to /v1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # HEAD is the merge commit, HEAD^1 is the base branch
+      - name: Install oasdiff, pinned and checked against its published checksum
+        env:
+          OASDIFF_VERSION: "1.46.0"
+          OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+        run: |
+          file="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -sSLf -o "$file" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/$file"
+          echo "$OASDIFF_SHA256  $file" | sha256sum --check --strict
+          mkdir -p oasdiff-bin
+          tar -xzf "$file" -C oasdiff-bin oasdiff
+          echo "$RUNNER_TEMP/oasdiff-bin" >> "$GITHUB_PATH"
+      # regulog-server's tests check that the committed spec matches the server.
+      - name: Compare openapi.json with the base branch
+        env:
+          ALLOW_BREAKING: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
+        run: scripts/ci/check_openapi_breaking.sh HEAD^1

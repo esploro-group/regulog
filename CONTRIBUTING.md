@@ -111,7 +111,26 @@ The README's banner, demo output and Claude Code session card live in
 4. If you changed user-facing behaviour, update the relevant docs page in
    `documentation/docs/` and add an entry under "Unreleased" in the package's
    `CHANGELOG.md`.
-5. Open a pull request and fill in the template.
+5. If you changed the HTTP API, follow [Changing the HTTP API](#changing-the-http-api).
+6. Open a pull request and fill in the template.
+
+### Changing the HTTP API
+
+`packages/regulog-server/openapi.json` is the committed spec of the `/v1` API. After a
+change to a route or to `models.py`:
+
+1. Run `make openapi` and commit the new `openapi.json`. The server tests fail while it
+   is out of date.
+2. Add an entry under "Unreleased" in `packages/regulog-server/CHANGELOG.md`. Every API
+   change needs one, including new optional fields. Name the endpoint and the field, and
+   say what a client has to do, if anything.
+3. For a breaking change, start the entry with **Breaking:**. CI compares the spec with
+   the base branch and fails on a breaking change until a maintainer adds the
+   `breaking-change` label to the pull request.
+
+To run the comparison yourself, install [oasdiff](https://github.com/oasdiff/oasdiff)
+(CI's version is in `.github/workflows/api-compat.yml`) and run `make openapi-breaking`. [API versioning](documentation/docs/reference/api-versioning.md)
+says what counts as breaking and how a field is deprecated.
 
 ### Style
 

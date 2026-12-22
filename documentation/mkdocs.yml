@@ -101,6 +101,7 @@ nav:
   - Reference:
     - Configuration: reference/configuration.md
     - CLI Commands: reference/cli-commands.md
+    - API versioning: reference/api-versioning.md
     - Coding agents: reference/coding-agents.md
     - Backends: reference/backends.md
     - Tools: reference/tools.md

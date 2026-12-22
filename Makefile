@@ -6,7 +6,7 @@ PACKAGES := $(notdir $(wildcard packages/*))
 # run without the default `python-bindings` feature.
 CARGO_FLAGS := -p regulog-core --no-default-features
 
-.PHONY: help sync test test-python test-rust lint lint-python lint-rust format docs docs-serve clean
+.PHONY: help sync test test-python test-rust lint lint-python lint-rust format docs docs-serve openapi openapi-breaking clean
 
 help:
 	@echo "regulog development commands:"
@@ -18,6 +18,8 @@ help:
 	@echo "  format       ruff format check is not enforced; runs cargo fmt only"
 	@echo "  docs         mkdocs build --strict"
 	@echo "  docs-serve   serve the docs locally"
+	@echo "  openapi      rewrite packages/regulog-server/openapi.json"
+	@echo "  openapi-breaking  compare it with origin/main (needs oasdiff)"
 	@echo "  clean        remove build artefacts and caches"
 
 sync:
@@ -52,6 +54,12 @@ docs:
 docs-serve:
 	uvx --with 'mkdocs-material>=9.5' --with 'pymdown-extensions>=10.0' --from 'mkdocs>=1.5' \
 		mkdocs serve -f documentation/mkdocs.yml -a localhost:8000
+
+openapi:
+	uv run python scripts/export_openapi.py
+
+openapi-breaking:
+	scripts/ci/check_openapi_breaking.sh origin/main
 
 clean:
 	rm -rf build/ dist/ site/ documentation/site/ target/ .pytest_cache/ .mypy_cache/ .ruff_cache/

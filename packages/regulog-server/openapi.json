@@ -1,0 +1,959 @@
+{
+  "components": {
+    "schemas": {
+      "BatchVerifyRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/VerifyRequest"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "title": "BatchVerifyRequest",
+        "type": "object"
+      },
+      "BatchVerifyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/VerifyResponse"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "BatchVerifyResponse",
+        "type": "object"
+      },
+      "ClientProfileModel": {
+        "additionalProperties": false,
+        "description": "Wire shape for :class:`regulog_core.ClientProfile`.\n\nEvery field is optional. A field left out takes the core default and is\nreported in the verdict's ``profile_defaults``; a rule that depends on a\ndefaulted field escalates instead of releasing (issue #52).",
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "maximum": 130.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "is_retail": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Retail"
+          },
+          "knowledge_score": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Score"
+          },
+          "liquid_assets": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Liquid Assets"
+          },
+          "risk_tolerance": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Tolerance"
+          }
+        },
+        "title": "ClientProfileModel",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Checks",
+            "type": "object"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthStatus",
+        "type": "object"
+      },
+      "ProofList": {
+        "additionalProperties": false,
+        "description": "Summaries of stored proof records, newest first.",
+        "properties": {
+          "proofs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Proofs",
+            "type": "array"
+          }
+        },
+        "title": "ProofList",
+        "type": "object"
+      },
+      "ProofResponse": {
+        "additionalProperties": false,
+        "description": "Persisted proof record returned by ``GET /v1/proofs/{id}``.\n\nThe shape is deliberately permissive — the underlying record was produced\nby :func:`regulog_core.make_proof_record` and may evolve between regulog\nversions. We expose the full record verbatim under ``record`` and pull a\nfew addressable fields up to the top level for convenience.",
+        "properties": {
+          "proof_id": {
+            "title": "Proof Id",
+            "type": "string"
+          },
+          "record": {
+            "additionalProperties": true,
+            "title": "Record",
+            "type": "object"
+          }
+        },
+        "required": [
+          "proof_id",
+          "record"
+        ],
+        "title": "ProofResponse",
+        "type": "object"
+      },
+      "RegimeSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "authorities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Authorities",
+            "type": "array"
+          },
+          "jurisdiction": {
+            "title": "Jurisdiction",
+            "type": "string"
+          },
+          "pack_id": {
+            "title": "Pack Id",
+            "type": "string"
+          },
+          "rules_count": {
+            "default": 0,
+            "title": "Rules Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "pack_id"
+        ],
+        "title": "RegimeSummary",
+        "type": "object"
+      },
+      "RegimesList": {
+        "additionalProperties": false,
+        "properties": {
+          "regimes": {
+            "items": {
+              "$ref": "#/components/schemas/RegimeSummary"
+            },
+            "title": "Regimes",
+            "type": "array"
+          }
+        },
+        "title": "RegimesList",
+        "type": "object"
+      },
+      "RegulationModel": {
+        "additionalProperties": true,
+        "description": "Inline regulation payload accepted by ``/v1/verify``.\n\nEither ``id`` + ``text`` is sufficient; everything else is metadata that\nflows through unchanged into ``regulations_cited`` / proof records.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "RegulationModel",
+        "type": "object"
+      },
+      "ReplayResponse": {
+        "additionalProperties": false,
+        "description": "Result of ``POST /v1/proofs/{id}/replay``.",
+        "properties": {
+          "decision_id_matches": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "carveout-backed proofs: re-running carveout gave the same decision_id.",
+            "title": "Decision Id Matches"
+          },
+          "digests_match": {
+            "title": "Digests Match",
+            "type": "boolean"
+          },
+          "recomputed": {
+            "$ref": "#/components/schemas/VerifyResponse"
+          },
+          "verdict_matches": {
+            "title": "Verdict Matches",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "digests_match",
+          "verdict_matches",
+          "recomputed"
+        ],
+        "title": "ReplayResponse",
+        "type": "object"
+      },
+      "RulePackDetail": {
+        "additionalProperties": false,
+        "description": "The first 50 rules of a pack, plus a count of the total.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "rules": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "rules_count": {
+            "default": 0,
+            "title": "Rules Count",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "version": {
+            "default": "unknown",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RulePackDetail",
+        "type": "object"
+      },
+      "RulePackSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rules_count": {
+            "default": 0,
+            "title": "Rules Count",
+            "type": "integer"
+          },
+          "version": {
+            "default": "unknown",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "RulePackSummary",
+        "type": "object"
+      },
+      "RulePacksList": {
+        "additionalProperties": false,
+        "properties": {
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/RulePackSummary"
+            },
+            "title": "Packs",
+            "type": "array"
+          }
+        },
+        "title": "RulePacksList",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "additionalProperties": false,
+        "description": "The request body for ``POST /v1/verify``.",
+        "properties": {
+          "client_profile": {
+            "$ref": "#/components/schemas/ClientProfileModel"
+          },
+          "domain": {
+            "default": "financial_services",
+            "title": "Domain",
+            "type": "string"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Structured facts for a fact-based backend pack (carveout:<pack-id>), flat ('comm.form': ...) or nested. The most reliable route: recorded as supplied. null or a missing fact means unknown.",
+            "title": "Facts"
+          },
+          "persist": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "If unset, falls back to settings.persist_proofs. If true, the verdict and inputs are written to the configured proof store.",
+            "title": "Persist"
+          },
+          "require_approved": {
+            "default": true,
+            "description": "carveout packs: count only approved rules (carveout's default; today's draft packs then escalate). false shows what the draft rules say.",
+            "title": "Require Approved",
+            "type": "boolean"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RegulationModel"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inline list of regulations to evaluate against.",
+            "title": "Rules"
+          },
+          "rules_pack": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifier of an installed rule pack (e.g. 'example/my-pack'), or a backend pack such as 'carveout:uk-financial-promotion'. Either rules_pack or rules must be supplied; supplying both is allowed but the inline 'rules' list takes precedence.",
+            "title": "Rules Pack"
+          },
+          "scenario": {
+            "minLength": 1,
+            "title": "Scenario",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scenario",
+          "client_profile"
+        ],
+        "title": "VerifyRequest",
+        "type": "object"
+      },
+      "VerifyResponse": {
+        "additionalProperties": false,
+        "description": "The response shape for ``POST /v1/verify``.",
+        "properties": {
+          "carveout": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present when a carveout pack decided: the carveout decision record and decision_id, pack digest, facts (supplied, extracted, unknown) and the cited provisions with their verbatim text.",
+            "title": "Carveout"
+          },
+          "compliant": {
+            "title": "Compliant",
+            "type": "boolean"
+          },
+          "derivation_steps": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Derivation Steps",
+            "type": "array"
+          },
+          "engines_consistent": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether independent engines agreed; null when only one engine ran.",
+            "title": "Engines Consistent"
+          },
+          "engines_run": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Engines Run",
+            "type": "array"
+          },
+          "escalation_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Escalation Reasons",
+            "type": "array"
+          },
+          "escalation_required": {
+            "default": false,
+            "title": "Escalation Required",
+            "type": "boolean"
+          },
+          "profile_defaults": {
+            "description": "Client-profile fields that were not supplied and took a default.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Profile Defaults",
+            "type": "array"
+          },
+          "proof_id": {
+            "title": "Proof Id",
+            "type": "string"
+          },
+          "regulations_cited": {
+            "description": "Regulations whose rule fired (not every rule considered).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Regulations Cited",
+            "type": "array"
+          },
+          "regulations_considered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regulations Considered",
+            "type": "array"
+          },
+          "regulations_retrieved": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regulations Retrieved",
+            "type": "array"
+          },
+          "verdict": {
+            "default": "",
+            "description": "released | blocked | escalated | refused. Act only on 'released'.",
+            "title": "Verdict",
+            "type": "string"
+          },
+          "verification_time_ms": {
+            "default": 0,
+            "title": "Verification Time Ms",
+            "type": "integer"
+          },
+          "violations": {
+            "description": "Each violation names the regulations behind it in 'regulation_ids'.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Violations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "proof_id",
+          "compliant"
+        ],
+        "title": "VerifyResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Production HTTP service for the regulog compliance toolkit. Wraps regulog-core's ComplianceVerifier with a JSON HTTP front-end, pluggable proof persistence, Prometheus metrics, and optional OpenTelemetry tracing.",
+    "title": "regulog Server",
+    "version": "0.3.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/healthz": {
+      "get": {
+        "operationId": "healthz_v1_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness probe — process is up",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/v1/proofs": {
+      "get": {
+        "operationId": "list_proofs_v1_proofs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the most recent stored proof records",
+        "tags": [
+          "proofs"
+        ]
+      }
+    },
+    "/v1/proofs/{proof_id}": {
+      "get": {
+        "operationId": "get_proof_v1_proofs__proof_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proof_id",
+            "required": true,
+            "schema": {
+              "title": "Proof Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch a stored proof record by id",
+        "tags": [
+          "proofs"
+        ]
+      }
+    },
+    "/v1/proofs/{proof_id}/replay": {
+      "post": {
+        "operationId": "replay_proof_v1_proofs__proof_id__replay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proof_id",
+            "required": true,
+            "schema": {
+              "title": "Proof Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Re-evaluate a stored proof and compare verdicts",
+        "tags": [
+          "proofs"
+        ]
+      }
+    },
+    "/v1/readyz": {
+      "get": {
+        "operationId": "readyz_v1_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness probe — packs loaded and proof store reachable",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/v1/regimes": {
+      "get": {
+        "operationId": "list_regimes_v1_regimes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegimesList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List jurisdictions / authorities advertised by installed rule packs",
+        "tags": [
+          "regimes"
+        ]
+      }
+    },
+    "/v1/rule-packs": {
+      "get": {
+        "operationId": "list_rule_packs_v1_rule_packs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulePacksList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List installed rule packs",
+        "tags": [
+          "rule-packs"
+        ]
+      }
+    },
+    "/v1/rule-packs/{pack_id}": {
+      "get": {
+        "operationId": "get_rule_pack_v1_rule_packs__pack_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pack_id",
+            "required": true,
+            "schema": {
+              "title": "Pack Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulePackDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect a rule pack: metadata + first 50 regulations",
+        "tags": [
+          "rule-packs"
+        ]
+      }
+    },
+    "/v1/verify": {
+      "post": {
+        "operationId": "verify_v1_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify a single scenario against a rule pack or inline rules",
+        "tags": [
+          "verify"
+        ]
+      }
+    },
+    "/v1/verify:batch": {
+      "post": {
+        "operationId": "verify_batch_v1_verify_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchVerifyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify a list of scenarios concurrently",
+        "tags": [
+          "verify"
+        ]
+      }
+    }
+  }
+}

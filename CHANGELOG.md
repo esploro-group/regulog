@@ -10,6 +10,9 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- **A stability policy for the `/v1` HTTP API** (`documentation/docs/reference/api-versioning.md`):
+  the OpenAPI spec is committed, and CI fails on a breaking change unless the pull request
+  has the `breaking-change` label ([#48](https://github.com/esploro-group/regulog/issues/48)).
 - Microsoft Agent Framework adapter: `RegulogFunctionMiddleware` checks each function call with regulog before it runs, and `RegulogApprovalAudit` records each tool-approval decision as a regulog proof record (#82).
 - **A Claude Code and Codex plugin** (`.claude-plugin/`, `.mcp.json`, `skills/`,
   `commands/`): install with `claude plugin marketplace add esploro-group/regulog` and

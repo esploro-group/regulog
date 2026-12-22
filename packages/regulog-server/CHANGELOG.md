@@ -4,6 +4,12 @@ All notable changes to `regulog-server` are recorded here.
 
 ## [Unreleased]
 
+### Added
+- `openapi.json`: the committed OpenAPI spec of the `/v1` API, written by `make openapi`.
+  A test fails when it is out of date, and CI fails a pull request that breaks the API
+  unless it has the `breaking-change` label
+  ([#48](https://github.com/esploro-group/regulog/issues/48)).
+
 ### Fixed
 - Restricted `ClientProfileModel.risk_tolerance` to `Literal["low", "medium", "high"]`
   so invalid risk tolerance values are rejected with HTTP 422 and the enum is
