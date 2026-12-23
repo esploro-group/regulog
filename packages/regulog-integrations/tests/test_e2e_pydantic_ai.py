@@ -1,6 +1,6 @@
 """End to end: regulog inside a real PydanticAI agent.
 
-The model is PydanticAI's own ``FunctionModel`` replaying scripted tool calls
+The model is PydanticAI's own ``FunctionModel`` returning scripted tool calls
 and final outputs, so no API key or network is used. The agent loop, typed
 tool argument validation, output validation and retries are PydanticAI's.
 The model's own decision-making is not exercised.

@@ -1,7 +1,7 @@
 """A PydanticAI adviser that refuses an order regulog blocks.
 
 PydanticAI's agent loop, typed tool schema and argument validation run for
-real. The model is PydanticAI's ``FunctionModel`` replaying scripted tool
+real. The model is PydanticAI's ``FunctionModel`` returning scripted tool
 calls and outputs (a stub): no API key or network is used, and the LLM's own
 decision-making is not exercised.
 
