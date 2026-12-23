@@ -18,7 +18,11 @@ from crewai import Agent, BaseLLM, Crew, Task
 from crewai.tools import tool as crew_tool
 
 from regulog_integrations.base import ComplianceGate
-from regulog_integrations.crewai import ComplianceCrew, RegulogComplianceCrewTool
+from regulog_integrations.crewai import (
+    ComplianceCrew,
+    RegulogComplianceCrewTool,
+    RegulogToolCallHook,
+)
 
 
 class ScriptedLLM(BaseLLM):
@@ -64,6 +68,71 @@ def kickoff_one(tool, args):
 @pytest.fixture
 def gate(regulations, e2e):
     return ComplianceGate(regulations=regulations, client_profile=e2e.NOVICE)
+
+
+@pytest.fixture
+def order_tool(book):
+    # Leave the tool unwrapped so only the hook can stop the action.
+    return crew_tool("place_order")(book.place_order)
+
+
+@pytest.fixture
+def order_hook(gate, e2e):
+    return RegulogToolCallHook(gate=gate, describe=lambda name, args: e2e.describe_order(**args))
+
+
+def test_hook_blocks_and_unregisters(order_hook, order_tool, gate, book, e2e):
+    with order_hook:
+        out = kickoff_one(order_tool, e2e.BLOCK)
+    assert "blocked by hook" in out.lower()
+    assert book.placed == []
+    e2e.assert_blocked_payload(gate.decisions[-1])
+
+    # The same call runs unchecked once the context has ended.
+    kickoff_one(order_tool, e2e.BLOCK)
+    assert book.placed == [e2e.BLOCK]
+    assert len(gate.decisions) == 1
+
+
+def test_hook_releases_checked_action(order_hook, order_tool, gate, book, e2e):
+    gate.client_profile = e2e.EXPERIENCED
+    with order_hook:
+        kickoff_one(order_tool, e2e.RELEASE)
+    assert book.placed == [e2e.RELEASE]
+    assert gate.decisions[-1]["verdict"] == "released"
+
+
+def test_hook_escalates_unknown_product(order_hook, order_tool, gate, book, e2e):
+    with order_hook:
+        kickoff_one(order_tool, e2e.UNKNOWN)
+    assert book.placed == []
+    assert gate.decisions[-1]["verdict"] == "escalated"
+
+
+def test_hook_blocks_verifier_error(order_tool, book, e2e):
+    gate = ComplianceGate(verifier=e2e.FailingVerifier(), regulations=[])
+    with RegulogToolCallHook(gate=gate):
+        kickoff_one(order_tool, e2e.RELEASE)
+    assert book.placed == []
+    assert gate.decisions[-1]["verdict"] == "escalated"
+
+
+def test_hook_blocks_describe_error(order_tool, gate, book, e2e):
+    def broken_description(name, args):
+        raise ValueError("private tool input")
+
+    with RegulogToolCallHook(gate=gate, describe=broken_description):
+        kickoff_one(order_tool, e2e.RELEASE)
+    assert book.placed == []
+    assert gate.decisions[-1]["verdict"] == "escalated"
+    assert "private tool input" not in str(gate.decisions[-1])
+
+
+def test_hook_skips_unselected_tool(order_tool, gate, book, e2e):
+    with RegulogToolCallHook(gate=gate, tools=["other_tool"]):
+        kickoff_one(order_tool, e2e.BLOCK)
+    assert book.placed == [e2e.BLOCK]
+    assert gate.decisions == []
 
 
 def guarded_tool(gate, book, e2e):

@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- CrewAI: `RegulogToolCallHook`, a before-tool-call hook that blocks any tool call regulog does not release, failing closed on errors (#83).
 - PydanticAI adapter (#33): `regulog_integrations.pydantic_ai` exposes the verifier and regulation retriever as typed `Tool`s, adds `RegulogOutputGuard` as an output validator that fails closed when the agent's final output is not released, and works with `ComplianceGate`-guarded typed action tools. New `pydantic-ai` extra, offline finance example (`examples/finance/pydantic_ai_adviser.py`) and integrations docs page.
 - LangChain: `RegulogToolMiddleware`, an `AgentMiddleware` for `create_agent(middleware=[...])` that blocks any tool call regulog does not release (#84).
 - regulog-server `auth_mode=api_keys`: several clients, each with its own API key stored only as a SHA-256 digest, a client id and scopes (`verify`, `proofs:read`, `proofs:replay`, `rule-packs:read`, `metrics:read`, `admin`), enforced per route (401/403). Stored proofs are scoped to the client that made them. New `protect_metrics` setting puts `/v1/metrics` behind auth. Existing modes are unchanged (#46).

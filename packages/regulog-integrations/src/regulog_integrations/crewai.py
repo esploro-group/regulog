@@ -5,24 +5,25 @@ agent gets two real tools (``regulog_regulation_search`` and
 ``regulog_compliance``), so the verdict it reports comes from regulog, not
 from the model.
 
-To guard an action tool (only run it when regulog releases it), wrap the
-function with :class:`regulog_integrations.base.ComplianceGate` and pass it
-to ``crewai.tools.tool``.
+Use :class:`RegulogToolCallHook` to check calls before execution, or wrap
+an individual tool with ``ComplianceGate.guard``.
 
 Optional dependency: ``pip install regulog-integrations[crewai]``
 """
 
-from typing import Any, Dict, List, Mapping, Optional, Type
+import json
+from typing import Any, Callable, Collection, Dict, List, Mapping, Optional, Type
 
 from pydantic import BaseModel, Field
 
 from regulog_core import ComplianceVerifier, ClientProfile  # noqa: F401
 from regulog_search import ZVectorSearchTool
 
-from regulog_integrations.base import ComplianceGate, _run_sync, verify_payload
+from regulog_integrations.base import ComplianceGate, _run_sync, error_payload, verify_payload
 
 try:
     from crewai import Agent, Task, Crew
+    from crewai.hooks import register_before_tool_call_hook, unregister_before_tool_call_hook
     from crewai.tools import BaseTool as CrewBaseTool
     CREWAI_AVAILABLE = True
 except ImportError:
@@ -33,6 +34,74 @@ except ImportError:
     CrewBaseTool = object
 
 _INSTALL_HINT = "CrewAI is not installed. Install it with: pip install regulog-integrations[crewai]"
+
+
+class RegulogToolCallHook:
+    """Check CrewAI tool calls before execution, optionally limited to named tools.
+
+    CrewAI shows the agent a generic block message. Inspect gate.decisions for
+    the verdict, reasons and proof ID. Use a with block to remove the global
+    hook when the crew finishes, including when kickoff raises.
+    """
+
+    def __init__(
+        self,
+        gate: Optional[ComplianceGate] = None,
+        describe: Optional[Callable[[str, Dict[str, Any]], str]] = None,
+        tools: Optional[Collection[str]] = None,
+    ) -> None:
+        if not CREWAI_AVAILABLE:
+            raise ImportError(_INSTALL_HINT)
+        self.gate = gate if gate is not None else ComplianceGate()
+        self.describe = describe
+        if isinstance(tools, str):
+            tools = (tools,)
+        self.tools = None if tools is None else frozenset(tools)
+
+    def _scenario(self, name: str, args: Dict[str, Any]) -> str:
+        if self.describe is not None:
+            return self.describe(name, args)
+        if isinstance(args.get("scenario"), str):
+            return args["scenario"]
+        return f"{name}({json.dumps(args, sort_keys=True, default=str)})"
+
+    def __call__(self, context: Any) -> Optional[bool]:
+        """Return False to block a call or None to let CrewAI continue."""
+        try:
+            name = context.tool_name
+            if self.tools is not None and name not in self.tools:
+                return None
+
+            args = context.tool_input
+            scenario = self._scenario(name, args)
+            profile = self.gate.client_profile
+            if profile is None:
+                profile = args.get("client_profile")
+            payload = self.gate.check(scenario, profile)
+            if payload.get("compliant") is True and payload.get("verdict") == "released":
+                return None
+            return False
+        except Exception as exc:
+            # CrewAI can continue after a hook exception. Block explicitly and
+            # keep potentially sensitive tool inputs out of the error message.
+            payload = error_payload(f"regulog guard error: {type(exc).__name__}")
+            self.gate.decisions.append({"scenario": None, **payload})
+            return False
+
+    def register(self) -> None:
+        """Install this hook globally in CrewAI."""
+        register_before_tool_call_hook(self)
+
+    def unregister(self) -> None:
+        """Remove this hook without disturbing other hooks."""
+        unregister_before_tool_call_hook(self)
+
+    def __enter__(self) -> "RegulogToolCallHook":
+        self.register()
+        return self
+
+    def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> None:
+        self.unregister()
 
 
 class _ComplianceArgs(BaseModel):
@@ -224,6 +293,7 @@ class ComplianceCrew:
 
 __all__ = [
     "ComplianceGate",
+    "RegulogToolCallHook",
     "RegulogComplianceCrewTool",
     "RegulogSearchCrewTool",
     "ComplianceAgent",

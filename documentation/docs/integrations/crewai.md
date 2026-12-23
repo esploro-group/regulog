@@ -40,6 +40,42 @@ print(order_tool.run(product="Bitcoin", amount=50000))
 
 The order is not placed; the agent's observation is the regulog verdict (`BLOCKED`, `[COBS_22_2_1R] ...`, `Proof ID: REGULOG-...`). An unknown product or a verifier error also stops it (`ESCALATED: ...`).
 
+## Guard every tool with a hook
+
+`RegulogToolCallHook` checks CrewAI tool calls before execution without
+requiring each tool to be wrapped individually.
+
+Use the existing `gate` from the example above and register the hook
+for the duration of a crew run.
+
+```python
+from regulog_integrations.crewai import RegulogToolCallHook
+
+def kickoff_with_checks(crew):
+    with RegulogToolCallHook(gate=gate):
+        return crew.kickoff()
+```
+
+The context manager registers the hook on entry and unregisters it on
+exit, including when the crew raises an exception.
+
+By default, the hook checks every tool. Pass `tools=["place_order"]` to
+restrict checks to named tools. A custom `describe(tool_name, tool_input)`
+callback can provide the scenario to verify. Without it, the hook uses
+the `scenario` input if present, or the tool name and JSON arguments.
+
+A pinned client profile takes precedence over any profile supplied in
+the tool input.
+
+For guarded calls, execution continues only when `compliant` is true
+and the verdict is `released`. Blocked, escalated and refused verdicts
+stop execution. Errors during verification or scenario construction
+also block execution.
+
+CrewAI displays a generic message when a hook blocks a tool call.
+Inspect `gate.decisions` for the full verdict, reasons and proof ID
+when available.
+
 ## The regulog tools
 
 ```python
