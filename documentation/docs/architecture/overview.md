@@ -11,7 +11,7 @@ This page is for engineers and architects evaluating regulog for production use.
 ```mermaid
 graph TD
     subgraph L5["5 · Agent frameworks"]
-        LC[LangChain] & LG[LangGraph] & CW[CrewAI] & AG[AutoGen] & CSDK[Claude Agent SDK]
+        LC[LangChain] & LG[LangGraph] & CW[CrewAI] & AG[AutoGen] & PAI[PydanticAI] & CSDK[Claude Agent SDK]
     end
     subgraph L4["4 · Adapters (regulog.integrations)"]
         BT["BaseRegulogTool · FrameworkAdapter"]

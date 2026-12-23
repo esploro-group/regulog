@@ -19,7 +19,7 @@ keywords:
   - audit trail
   - financial regulation
 abstract: >-
-  Adapters for LangChain, LangGraph, CrewAI, AutoGen and the Claude Agent SDK
+  Adapters for LangChain, LangGraph, CrewAI, AutoGen, PydanticAI and the Claude Agent SDK
   that check an agent's action before it happens and return released,
   blocked, escalated or refused, with a Datalog derivation, an audit trail and
   a replayable proof record.

@@ -93,6 +93,7 @@ nav:
     - AutoGen: integrations/autogen.md
     - Microsoft Agent Framework: integrations/agent-framework.md
     - Claude Agent SDK: integrations/claude-sdk.md
+    - PydanticAI: integrations/pydantic-ai.md
     - Coding agents (Claude Code, Codex): integrations/agent-harnesses.md
     - carveout rule packs: carveout.md
   - Examples:

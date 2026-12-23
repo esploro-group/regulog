@@ -46,6 +46,13 @@ class TestIntegrationImports:
         from regulog_integrations.autogen import compliance_tools
         assert compliance_tools is not None
 
+    def test_pydantic_ai_import_without_deps(self):
+        """PydanticAI module should import but raise on instantiation without deps."""
+        pytest.importorskip("pydantic_ai", reason="pydantic-ai not installed")
+        from regulog_integrations.pydantic_ai import RegulogComplianceTool, RegulogOutputGuard
+        assert RegulogComplianceTool is not None
+        assert RegulogOutputGuard is not None
+
     def test_claude_sdk_import(self):
         """Claude SDK module should import."""
         from regulog_integrations.claude_sdk import regulog_tool, RegulogMcpServer

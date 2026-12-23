@@ -165,7 +165,7 @@ evaluate("crypto-promotions", "Get a £50 bonus on Bitcoin!").verdict  # "blocke
 ```
 
 Adapters live in `regulog_integrations` (`langchain`, `langgraph`, `crewai`,
-`autogen`, `claude_sdk`); each returns the verdict fields above. See
+`autogen`, `pydantic_ai`, `claude_sdk`); each returns the verdict fields above. See
 `packages/regulog-integrations/README.md` and the docs' integrations pages for the
 support status of each framework.
 

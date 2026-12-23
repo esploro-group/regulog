@@ -24,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[3]
 #: doc file -> modules its snippets need
 DOCS = {
     "packages/regulog-integrations/README.md": [
-        "langchain", "langgraph", "crewai", "autogen_agentchat", "claude_agent_sdk"],
+        "langchain", "langgraph", "crewai", "autogen_agentchat", "claude_agent_sdk",
+        "pydantic_ai"],
     "README.md": [],
     "documentation/docs/integrations/index.md": [],
     "documentation/docs/integrations/agent-framework.md": ["agent_framework"],
@@ -33,6 +34,7 @@ DOCS = {
     "documentation/docs/integrations/crewai.md": ["crewai"],
     "documentation/docs/integrations/autogen.md": ["autogen_agentchat", "autogen_ext"],
     "documentation/docs/integrations/claude-sdk.md": ["claude_agent_sdk"],
+    "documentation/docs/integrations/pydantic-ai.md": ["pydantic_ai"],
     "documentation/docs/integrations/agent-harnesses.md": [],
     "documentation/docs/reference/agent-sdk.md": ["claude_agent_sdk"],
 }

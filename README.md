@@ -89,7 +89,7 @@ Claude Code, Codex, Cursor and Gemini CLI, and the MCP tools: [Coding agents](do
 regulog is the **agent integration layer** for regulated-finance compliance. It gives a fintech
 team three things:
 
-- **Drop-in adapters** for LangChain, LangGraph, CrewAI, AutoGen and the Claude Agent SDK, so an
+- **Drop-in adapters** for LangChain, LangGraph, CrewAI, AutoGen, PydanticAI and the Claude Agent SDK, so an
   adviser, trading or onboarding agent checks an action before it takes it.
 - **A dual-engine runtime.** Rules are written as Datalog, so every verdict comes with a
   derivation: which rule fired on which facts. A second, human-readable audit trail is produced
@@ -109,7 +109,7 @@ open-source finance tools.
 | Question it answers | Is this action compliant with these provisions, given these facts? | May my agent take this action now? |
 | Input | Typed facts (a flat mapping; a missing fact is unknown) | The agent's tool call or draft text, plus a client profile |
 | Rules | Rule packs citing verbatim, sha256-pinned regulation; drafts, no legal review yet | carveout packs (`carveout:<pack-id>`), or regulog's own illustrative paraphrased sample rules |
-| Output | `compliant`, `violation`, `escalate` or `not_applicable`, with cited provisions and a reproducible `decision_id` | `released`, `blocked`, `escalated` or `refused`, delivered inside LangChain, LangGraph, CrewAI, AutoGen or the Claude Agent SDK, with a replayable proof record |
+| Output | `compliant`, `violation`, `escalate` or `not_applicable`, with cited provisions and a reproducible `decision_id` | `released`, `blocked`, `escalated` or `refused`, delivered inside LangChain, LangGraph, CrewAI, AutoGen, PydanticAI or the Claude Agent SDK, with a replayable proof record |
 | Use it when | You need the verdict itself: a backend check, a CI gate, an audit record, a Lean certificate | You want an agent's actions checked before they happen, in the framework you already use |
 
 Use them together: carveout decides, regulog wires the decision into the agent.
@@ -186,7 +186,7 @@ obligations and prohibitions from text or PDFs and emit Datalog skeletons for re
 Offline mode is deterministic extraction plus generic templates; an LLM mode runs only
 when you provide `OPENAI_API_KEY`. Either way, a person reviews the encoding.
 
-**Gate an agent's tool calls.** Adapters for LangChain, LangGraph, CrewAI, AutoGen and
+**Gate an agent's tool calls.** Adapters for LangChain, LangGraph, CrewAI, AutoGen, PydanticAI and
 the Claude Agent SDK. Below, a scripted LangGraph agent (no LLM) proposes a
 `place_order` call; regulog's LangGraph adapter blocks the Bitcoin order and lets the
 index-fund order through.
@@ -346,6 +346,7 @@ flowchart LR
         LG["LangGraph"]
         CR["CrewAI"]
         AG["AutoGen"]
+        PA["PydanticAI"]
         CS["Claude Agent SDK"]
     end
     subgraph Coding["Coding agents"]
@@ -375,6 +376,7 @@ the order or sends the promotion, and it only runs when regulog releases the cal
 | LangGraph | `langgraph` | `build_compliance_graph()` | `langgraph` 1.0.7; newest 1.3.3 | Graph nodes; guarded tool in `ToolNode` | Yes (compiled graphs) | No (no LLM node) | Verified |
 | CrewAI | `crewai` | `ComplianceCrew`, `RegulogComplianceCrewTool` | `crewai` 1.9.0; newest 1.15.52 | Tools; guarded `@tool` | Yes (`Crew.kickoff()` + scripted `BaseLLM`) | No | Verified |
 | AutoGen | `autogen` | `compliance_tools()`, `RegulogComplianceAssistant` | `autogen-agentchat` 0.7.5 (newest) | `FunctionTool`s; guarded `FunctionTool` | Yes (`AssistantAgent` + `ReplayChatCompletionClient`) | No | Verified |
+| PydanticAI | `pydantic-ai` | `RegulogComplianceTool`, `RegulogRegulationRetriever`, `RegulogOutputGuard` | `pydantic-ai-slim` 2.83.0 | Typed `Tool`s; guarded agent tool; output validator | Yes (`Agent.run()` + `FunctionModel`) | No | Verified |
 | Claude Agent SDK | `claude` | `RegulogToolGuard`, `RegulogMcpServer`, `RegulogAgentOptions` | `claude-agent-sdk` 0.1.71; newest 0.2.195 | `PreToolUse` hook; in-process MCP server | Partly (real SDK client, scripted CLI transport) | No | Verified at the SDK boundary |
 
 "Verified" means a test builds a real agent in that framework, with the framework's own offline or
@@ -452,7 +454,7 @@ regulog is **experimental (v0.3)**. Please read this before relying on it.
 | [`regulog-runtime`](packages/regulog-runtime/) | `regulog_runtime` | Engine interfaces, Soufflé / Squirrel / Python engines, LLM-driven dual-engine `ComplianceEngine` |
 | [`regulog-llm`](packages/regulog-llm/) | `regulog_llm` | OpenAI and Ollama adapters, prompt builders |
 | [`regulog-pipeline`](packages/regulog-pipeline/) | `regulog_pipeline` | PDF-to-rules agents and verification objects |
-| [`regulog-integrations`](packages/regulog-integrations/) | `regulog_integrations` | LangChain, LangGraph, CrewAI, AutoGen and Claude Agent SDK adapters |
+| [`regulog-integrations`](packages/regulog-integrations/) | `regulog_integrations` | LangChain, LangGraph, CrewAI, AutoGen, PydanticAI and Claude Agent SDK adapters |
 | [`regulog-cli`](packages/regulog-cli/) | `regulog_cli` | The `regulog` command |
 | [`regulog-server`](packages/regulog-server/) | `regulog_server` | FastAPI service (`regulog-server`) |
 | [`regulog`](packages/regulog/) | `regulog` | Meta-package that depends on all of the above |

@@ -78,6 +78,12 @@ Install with specific framework support:
     pip install "regulog-integrations[claude]"
     ```
 
+=== "PydanticAI"
+
+    ```bash
+    pip install "regulog-integrations[pydantic-ai]"
+    ```
+
 === "All Integrations"
 
     ```bash

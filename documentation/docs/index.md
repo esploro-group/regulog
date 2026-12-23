@@ -60,7 +60,7 @@ flowchart LR
     REF --> P
 ```
 
-- **Adapters** for LangChain, LangGraph, CrewAI, AutoGen and the Claude Agent SDK.
+- **Adapters** for LangChain, LangGraph, CrewAI, AutoGen, PydanticAI and the Claude Agent SDK.
 - **Datalog** (pure-Python backend, optional Soufflé) records which rule fired on which facts.
 - **Audit-trail engine** (Squirrel VM, optional) produces a human-readable trace alongside it.
 - **Ingestion pipeline** turns regulatory PDFs into candidate rules for human review.
@@ -105,7 +105,7 @@ print(result.regulations_cited)    # the rules that fired
 
 -   :material-puzzle: **Agent framework integrations**
 
-    LangChain, LangGraph, CrewAI, AutoGen, Claude Agent SDK
+    LangChain, LangGraph, CrewAI, AutoGen, PydanticAI, Claude Agent SDK
 
     [:octicons-arrow-right-24: Integrations](integrations/index.md)
 

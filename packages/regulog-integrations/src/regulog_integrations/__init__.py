@@ -6,6 +6,7 @@ Provides adapters for major Python agent frameworks:
 - LangGraph (``regulog_integrations.langgraph``)
 - CrewAI (``regulog_integrations.crewai``)
 - AutoGen (``regulog_integrations.autogen``)
+- PydanticAI (``regulog_integrations.pydantic_ai``)
 - Claude Agent SDK (``regulog_integrations.claude_sdk``)
 
 Each submodule is imported lazily so missing optional dependencies do not
@@ -44,6 +45,12 @@ except ImportError:
 try:
     from regulog_integrations import autogen as _autogen  # noqa: F401
     __all__.append("autogen")
+except ImportError:
+    pass
+
+try:
+    from regulog_integrations import pydantic_ai as _pydantic_ai  # noqa: F401
+    __all__.append("pydantic_ai")
 except ImportError:
     pass
 
