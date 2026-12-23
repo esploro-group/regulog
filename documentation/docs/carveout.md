@@ -103,6 +103,10 @@ with a verbatim quote. A fact whose quote is not in the text, or whose value has
 is dropped. It runs only when `OPENAI_API_KEY` is set (`regulog verify ... --llm-facts`), never in
 the tests, and its facts are labelled `llm:...(unverified)` in the record.
 
+Refusals, provider failures, missing content and malformed fact structures contribute
+no facts and record a reason in the extractor's note. A valid `{"facts": []}` means
+the model supplied no evidence; those facts stay unknown.
+
 Fail-closed invariants, checked with hypothesis property tests in
 `packages/regulog-carveout/tests/test_invariants.py`: extractors only add evidenced facts and
 never invent defaults; removing any extracted fact never turns a non-compliant verdict into a

@@ -109,7 +109,20 @@ def openai_complete(model: str) -> Complete:
             response_format={"type": "json_schema",
                              "json_schema": {"name": "facts", "schema": schema, "strict": True}},
         )
-        return json.loads(resp.choices[0].message.content or "{}")
+        if not getattr(resp, "choices", None):
+            raise ValueError("model response has no choices")
+        choice = resp.choices[0]
+        message = getattr(choice, "message", None)
+        refusal = getattr(message, "refusal", None)
+        if refusal:
+            raise ValueError(f"refused: {refusal}")
+        finish_reason = getattr(choice, "finish_reason", None)
+        if finish_reason not in (None, "stop"):
+            raise ValueError(f"incomplete model response: {finish_reason}")
+        content = getattr(message, "content", None)
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("empty model content")
+        return json.loads(content)
 
     return complete
 
@@ -153,13 +166,28 @@ class LLMFactExtractor:
             return []
         if not text.strip():
             return []
-        complete = self._complete or openai_complete(self.model)
         prompt = PROMPT.format(facts=_describe(specs), text=text)
-        data = complete(prompt, schema_for(specs))
+        try:
+            complete = self._complete or openai_complete(self.model)
+            data = complete(prompt, schema_for(specs))
+            if not isinstance(data, Mapping):
+                raise ValueError("expected a JSON object")
+            if data.get("refusal"):
+                raise ValueError(f"refused: {data['refusal']}")
+            if "facts" not in data or not isinstance(data["facts"], list):
+                raise ValueError("missing or invalid facts list")
+            for item in data["facts"]:
+                if not isinstance(item, Mapping) or any(
+                    not isinstance(item.get(key), str) for key in ("name", "value", "evidence")
+                ):
+                    raise ValueError("each fact must have string name, value and evidence fields")
+        except Exception as exc:
+            self.last_note = f"LLM reply unusable: {type(exc).__name__}: {exc}"
+            return []
         haystack = _norm(text)
         out: List[ExtractedFact] = []
         dropped = 0
-        for item in (data.get("facts") or []) if isinstance(data, Mapping) else []:
+        for item in data["facts"]:
             name = str(item.get("name", ""))
             spec = specs.get(name)
             evidence = str(item.get("evidence", "")).strip()

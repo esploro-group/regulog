@@ -15,6 +15,8 @@ import pytest
 from regulog_runtime.generated_code import GeneratedComplianceProof
 from regulog_runtime.proof_generator import ProofGenerationContext
 
+from regulog_llm import ModelRefused, ModelResponseError, OpenAIProofGenerator
+
 
 _FAKE_OPENAI_RESPONSE_CONTENT = """## DATALOG RULES
 
@@ -58,6 +60,20 @@ function verify_compliance(client_id, product, amount) {
 """
 
 
+@pytest.fixture
+def failure_generator():
+    fake_openai, completions = _build_fake_openai_module()
+    with patch("regulog_llm.openai._openai", fake_openai):
+        yield OpenAIProofGenerator(api_key="test", include_examples=False), completions
+
+
+@pytest.fixture
+def failure_context():
+    return ProofGenerationContext(
+        scenario={"product": "Fictional promotion"}, regulations=[], client_profile={},
+    )
+
+
 def _build_fake_openai_module():
     """Construct a minimal fake of the ``openai`` SDK surface we use."""
     fake_response = SimpleNamespace(
@@ -78,6 +94,88 @@ def _build_fake_openai_module():
     fake_openai = MagicMock()
     fake_openai.OpenAI = MagicMock(return_value=fake_client)
     return fake_openai, fake_completions
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("content", [None, _FAKE_OPENAI_RESPONSE_CONTENT])
+async def test_refusal_keeps_text_even_with_content(failure_generator, failure_context, content):
+    generator, completions = failure_generator
+    completions.create.return_value.choices[0].message = SimpleNamespace(
+        content=content, refusal="I cannot generate this proof",
+    )
+    with pytest.raises(ModelRefused, match="I cannot generate this proof") as exc:
+        await generator.generate_proof(failure_context)
+    assert exc.value.refusal == "I cannot generate this proof"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("content", [None, "", "  ", "{}", '{"answer": true,}', "No code", []])
+async def test_unusable_content_has_distinct_error(failure_generator, failure_context, content):
+    generator, completions = failure_generator
+    completions.create.return_value.choices[0].message.content = content
+    with pytest.raises(ModelResponseError) as exc:
+        await generator.generate_proof(failure_context)
+    assert isinstance(exc.value.__cause__, ValueError)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["missing-choices", "missing-message", "length", "content_filter"])
+async def test_incomplete_responses_stop_generation(failure_generator, failure_context, kind):
+    generator, completions = failure_generator
+    response = completions.create.return_value
+    if kind == "missing-choices":
+        response.choices = []
+    elif kind == "missing-message":
+        response.choices[0].message = None
+    else:
+        response.choices[0].finish_reason = kind
+    with pytest.raises(ModelResponseError):
+        await generator.generate_proof(failure_context)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing_attribute", [True, False])
+async def test_absent_usage_is_valid_and_clears_old_usage(
+    failure_generator, failure_context, missing_attribute,
+):
+    generator, completions = failure_generator
+    await generator.generate_proof(failure_context)
+    assert generator.get_token_usage()["total_tokens"] == 420
+    if missing_attribute:
+        del completions.create.return_value.usage
+    else:
+        completions.create.return_value.usage = None
+    proof = await generator.generate_proof(failure_context)
+    assert proof.validate() is True
+    assert generator.get_token_usage() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["429", "500", "timeout", "connection"])
+async def test_provider_errors_keep_their_type_and_instance(
+    failure_generator, failure_context, kind,
+):
+    sdk = pytest.importorskip("openai")
+    httpx = pytest.importorskip("httpx")
+    request = httpx.Request("POST", "http://provider.invalid/v1/chat/completions")
+    if kind == "timeout":
+        error = sdk.APITimeoutError(request=request)
+    elif kind == "connection":
+        error = sdk.APIConnectionError(request=request)
+    else:
+        error_type = sdk.RateLimitError if kind == "429" else sdk.InternalServerError
+        error = error_type(
+            "synthetic provider failure",
+            response=httpx.Response(int(kind), request=request), body=None,
+        )
+    generator, completions = failure_generator
+    await generator.generate_proof(failure_context)
+    completions.create.side_effect = error
+    with pytest.raises(type(error)) as exc:
+        await generator.generate_proof(failure_context)
+    assert exc.value is error
+    assert generator.last_response is None
+    assert generator.get_token_usage() is None
 
 
 class TestOpenAIProofGeneratorRequiresExtra:

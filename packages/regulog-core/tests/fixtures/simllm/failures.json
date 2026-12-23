@@ -1,0 +1,40 @@
+{
+  "fixtures": [
+    {
+      "match": {"model": "fast", "contains": "regulog-98:judge-low"},
+      "response": {"content": "{\"overall_confidence\": 0.2, \"per_cluster\": [{\"cluster_id\": \"clarity\", \"confidence\": 0.2}], \"escalate\": true, \"reasoning\": \"Fictional terms need review\"}"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:judge-high"},
+      "response": {"content": "{\"overall_confidence\": 0.9, \"per_cluster\": [{\"cluster_id\": \"clarity\", \"confidence\": 0.9}], \"escalate\": false}"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:empty-json"},
+      "response": {"content": "{}"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:refusal"},
+      "response": {"refusal": "Cannot assess this fictional request"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:trailing-comma"},
+      "response": {"content": "{\"overall_confidence\": 0.2, \"escalate\": true,}"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:free-text"},
+      "response": {"content": "I cannot assess this fictional request"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:string-false"},
+      "response": {"content": "{\"overall_confidence\": 0.9, \"per_cluster\": [{\"cluster_id\": \"clarity\", \"confidence\": 0.9}], \"escalate\": \"false\"}"}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:empty-content"},
+      "response": {"content": ""}
+    },
+    {
+      "match": {"model": "fast", "contains": "regulog-98:proof-ok"},
+      "response": {"content": "```datalog\ncompliant(\"fixture\").\n```\n```squirrel\nfunction verify_compliance() { return {compliant: true}; }\n```"}
+    }
+  ]
+}

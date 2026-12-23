@@ -4,6 +4,9 @@ All notable changes to `regulog-carveout` are recorded here. Format: [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+- The optional LLM fact extractor rejects refused, empty, malformed and failed model replies, records the reason, and contributes no facts from them (#98).
+
 ### Added
 - First version ([#39](https://github.com/esploro-group/regulog/issues/39)):
   `CarveoutVerifier` (a drop-in for `ComplianceVerifier`), the `carveout` rule-pack backend

@@ -22,6 +22,24 @@ graph TB
 
 ---
 
+## Model-backed controls
+
+`regulog_core.llm_judge.LLMJudgeAssessor` escalates unusable model replies with a
+`human_review_reason` beginning `judge reply unusable:`. Refusals, provider errors,
+missing fields, missing clusters, invalid confidence scores and non-boolean
+escalation flags cannot pass. Failed assessments contain no cluster scores and
+use a conservative overall score of zero; this denotes unavailable evidence,
+not a model finding of non-compliance. Each principle is assessed independently,
+so a failed call does not stop the remaining checks. A valid score below the
+principle's threshold always escalates, even if the model says `escalate: false`.
+
+`regulog_llm.OpenAIProofGenerator` stops on a refusal with `ModelRefused`, retaining
+the text in its `refusal` attribute. Missing, incomplete or unparseable content
+raises `ModelResponseError`. Both inherit from `RuntimeError`; provider SDK
+exceptions retain their original types so callers can distinguish retryable
+transport failures from unusable output. Missing token usage does not invalidate
+an otherwise usable proof.
+
 ## Basic Verification
 
 ```python

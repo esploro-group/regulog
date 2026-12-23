@@ -70,6 +70,38 @@ Tests marked `integration` or `slow` can be selected with `-m`. Tests that need 
 `OPENAI_API_KEY`, Soufflé, Squirrel or AutoGen skip themselves when those are not
 available. No test should need network access or a paid API key to pass.
 
+### Optional model failure matrix
+
+The unit tests use fake providers and need no server or API key. To exercise the
+HTTP paths for #98, optionally start simllm v0.2.1 with its bundled CI profiles
+and this repository's canned responses. simllm is a separate test tool, never a
+regulog dependency. From the repository root, with the release archive extracted:
+
+```bash
+simllm serve --config /path/to/simllm/examples/simllm.ci.yaml \
+  --fixtures "$PWD/packages/regulog-core/tests/fixtures/simllm/failures.json" \
+  --listen 127.0.0.1:8080
+```
+
+In another terminal, with `requests`, the `openai` extra and `regulog-llm` installed:
+
+```bash
+REGULOG_SIMLLM_URL=http://127.0.0.1:8080 \
+  uv run pytest packages/regulog-core/tests/test_simllm.py -v
+```
+
+The module skips unless `REGULOG_SIMLLM_URL` is set. Use the server root URL,
+without `/v1`. A compatible mock server can substitute for simllm if it serves
+the same responses for the model names and request markers in these tests.
+The fixtures cover valid verdicts, empty JSON, refusal, invalid JSON, free text,
+empty content and a string escalation flag. The `always-429`, `always-500`,
+`timeout` and `slow` profiles cover HTTP failures and client timeouts. The
+`timeout` profile returns HTTP 504; `slow` tests a short client deadline. SDK
+retries are disabled in these tests. Judge checks run at thresholds 0.4 and 0.6,
+with a valid high-confidence reply as a positive control. Proof checks verify
+refusal text and provider exception types. Connection aborts are covered by the
+unit fakes; the CI `aborts` profile targets streaming, which these calls do not use.
+
 ## Web UI
 
 `regulog ui` serves a Vue 3 + Tailwind app from

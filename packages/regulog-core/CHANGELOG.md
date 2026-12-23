@@ -2,6 +2,11 @@
 
 All notable changes to `regulog-core` are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Judge refusals, provider failures, missing fields and invalid scores or flags now escalate with a reason without stopping other principles. Added fake-provider and optional simllm failure matrices (#98).
+
 ## [0.3.0] — 2026-04-30
 
 ### Added

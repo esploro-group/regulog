@@ -2,6 +2,11 @@
 
 All notable changes to `regulog-llm` are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Proof generation raises `ModelRefused` with the refusal text and `ModelResponseError` for unusable replies, preserves provider exception types, and accepts responses without usage data (#98).
+
 ## [0.3.0] — 2026-04-30
 
 ### Added

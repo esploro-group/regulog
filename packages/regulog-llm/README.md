@@ -42,6 +42,17 @@ print(proof.datalog_code.rules)
 print(proof.squirrel_code.code)
 ```
 
+## Failure handling
+
+`OpenAIProofGenerator.generate_proof()` raises `ModelRefused` when a response
+contains a refusal; its `refusal` attribute keeps the provider's text. Empty,
+incomplete or unparseable replies raise `ModelResponseError`, with the parsing
+error as the cause where applicable. Both errors are exported from `regulog_llm`
+and inherit from `RuntimeError`. SDK errors such as `RateLimitError`,
+`APITimeoutError` and `InternalServerError` propagate unchanged so callers can
+apply a retry policy by error type. A response without token usage can still
+produce a proof; `get_token_usage()` then returns `None`.
+
 ## Quick start — Ollama
 
 ```python

@@ -27,12 +27,14 @@ from __future__ import annotations
 __version__ = "0.3.0"
 
 from regulog_llm.ollama import OllamaAdapter, OllamaMessage
-from regulog_llm.openai import OpenAIProofGenerator
+from regulog_llm.openai import ModelRefused, ModelResponseError, OpenAIProofGenerator
 from regulog_llm.prompts import CompliancePromptBuilder
 
 __all__ = [
     "__version__",
     "OpenAIProofGenerator",
+    "ModelRefused",
+    "ModelResponseError",
     "CompliancePromptBuilder",
     "OllamaAdapter",
     "OllamaMessage",

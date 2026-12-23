@@ -16,6 +16,7 @@ reviewers can audit.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -85,13 +86,18 @@ def _format_clusters_block(principle: Principle) -> str:
 
 def _extract_json(text: str) -> Dict[str, Any]:
     """Extract the first JSON object from a possibly noisy LLM response."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("no JSON: empty content")
     text = text.strip()
     # Fast path: response is already JSON.
-    if text.startswith("{"):
-        try:
-            return json.loads(text)
-        except json.JSONDecodeError:
-            pass
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    else:
+        if not isinstance(parsed, dict):
+            raise ValueError("expected a JSON object")
+        return parsed
     # Strip Markdown fences.
     fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fence:
@@ -113,7 +119,7 @@ def _extract_json(text: str) -> Dict[str, Any]:
                     best = candidate
     if best is not None:
         return json.loads(best)
-    raise ValueError(f"No JSON object found in response: {text[:200]}...")
+    raise ValueError("no JSON object found in response")
 
 
 @dataclass
@@ -175,7 +181,14 @@ class OllamaChatJudge:
         )
         response.raise_for_status()
         body = response.json()
-        content = body.get("message", {}).get("content", "")
+        if not isinstance(body, dict) or not isinstance(body.get("message"), dict):
+            raise ValueError("missing message in judge response")
+        message = body["message"]
+        if message.get("refusal"):
+            raise ValueError(f"refused: {message['refusal']}")
+        if body.get("done_reason") not in (None, "stop"):
+            raise ValueError(f"incomplete response: {body['done_reason']}")
+        content = message.get("content")
         parsed = _extract_json(content)
         self._persist_trace(principle.principle_id, payload, {"raw": body, "parsed": parsed})
         return parsed
@@ -194,28 +207,73 @@ class LLMJudgeAssessor:
         return [self._assess_one(principle, input_text) for principle in self.principles]
 
     def _assess_one(self, principle: Principle, input_text: str) -> PrincipleAssessment:
-        raw = self.judge(principle, input_text)
-        per_cluster_payload = {c["cluster_id"]: c for c in raw.get("per_cluster", [])}
+        try:
+            raw = self.judge(principle, input_text)
+            return self._assessment_from_reply(principle, raw)
+        except Exception as exc:
+            # A failed model call is unknown, never evidence of compliance.
+            # Keep this boundary per principle so the remaining checks still run.
+            return PrincipleAssessment(
+                principle_id=principle.principle_id,
+                principle_text=principle.text,
+                confidence_score=0.0,
+                cluster_assessments=[],
+                escalation_required=True,
+                human_review_reason=f"judge reply unusable: {type(exc).__name__}: {exc}",
+                regulation_id=principle.source,
+            )
+
+    @staticmethod
+    def _confidence(value: Any, field_name: str) -> float:
+        if (type(value) not in (int, float) or not math.isfinite(value)
+                or not 0.0 <= value <= 1.0):
+            raise ValueError(f"{field_name} must be a finite number in [0, 1]")
+        return float(value)
+
+    def _assessment_from_reply(self, principle: Principle, raw: Any) -> PrincipleAssessment:
+        if not isinstance(raw, dict):
+            raise ValueError("expected a JSON object")
+        if raw.get("refusal"):
+            raise ValueError(f"refused: {raw['refusal']}")
+        if "overall_confidence" not in raw or "per_cluster" not in raw:
+            raise ValueError("missing fields: overall_confidence and per_cluster are required")
+        overall = self._confidence(raw["overall_confidence"], "overall_confidence")
+        if "escalate" in raw and type(raw["escalate"]) is not bool:
+            raise ValueError("escalate must be a boolean")
+        if raw.get("reasoning") is not None and not isinstance(raw["reasoning"], str):
+            raise ValueError("reasoning must be a string")
+        if not isinstance(raw["per_cluster"], list):
+            raise ValueError("per_cluster must be a list")
+        per_cluster_payload = {}
+        for item in raw["per_cluster"]:
+            if not isinstance(item, dict) or not isinstance(item.get("cluster_id"), str):
+                raise ValueError("each cluster must have a cluster_id")
+            cluster_id = item["cluster_id"]
+            if cluster_id in per_cluster_payload:
+                raise ValueError(f"duplicate cluster: {cluster_id}")
+            per_cluster_payload[cluster_id] = item
+        if set(per_cluster_payload) != {c.cluster_id for c in principle.clusters}:
+            raise ValueError("missing or unknown clusters")
         cluster_assessments: List[ClusterAssessment] = []
         for cluster in principle.clusters:
-            payload = per_cluster_payload.get(cluster.cluster_id, {})
+            payload = per_cluster_payload[cluster.cluster_id]
             cluster_assessments.append(
                 ClusterAssessment(
                     cluster_id=cluster.cluster_id,
                     name=cluster.name,
-                    confidence_score=float(payload.get("confidence", 0.5)),
+                    confidence_score=self._confidence(payload.get("confidence"), cluster.cluster_id),
                     avg_positive_sim=float("nan"),
                     avg_negative_sim=float("nan"),
                     exemplars_matched=len(cluster.positive_exemplars) + len(cluster.negative_exemplars),
                 )
             )
-        if "overall_confidence" in raw:
-            overall = float(raw["overall_confidence"])
-        else:
-            total_w = sum(c.weight for c in principle.clusters) or 1.0
-            overall = sum(c.confidence_score * w.weight for c, w in zip(cluster_assessments, principle.clusters)) / total_w
-        escalate = bool(raw.get("escalate", overall < principle.escalation_threshold))
-        reason = raw.get("reasoning") if escalate else None
+        escalate = raw.get("escalate", False) or overall < principle.escalation_threshold
+        reason = None
+        if escalate:
+            reason = raw.get("reasoning") or (
+                "judge requested human review" if raw.get("escalate")
+                else f"confidence {overall:.3f} below threshold {principle.escalation_threshold:.3f}"
+            )
         return PrincipleAssessment(
             principle_id=principle.principle_id,
             principle_text=principle.text,

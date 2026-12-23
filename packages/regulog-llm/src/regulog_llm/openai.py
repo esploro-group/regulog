@@ -51,6 +51,18 @@ def _require_openai() -> Any:
     return _openai
 
 
+class ModelRefused(RuntimeError):
+    """The provider declined the request; ``refusal`` contains its explanation."""
+
+    def __init__(self, refusal: str) -> None:
+        self.refusal = refusal
+        super().__init__(f"Model refused: {refusal}")
+
+
+class ModelResponseError(RuntimeError):
+    """The model returned missing, incomplete or unparseable proof content."""
+
+
 class OpenAIProofGenerator(LLMProofGenerator):
     """OpenAI GPT-4 based compliance proof generator.
 
@@ -130,61 +142,64 @@ class OpenAIProofGenerator(LLMProofGenerator):
             Squirrel code
 
         Raises:
-            RuntimeError: If generation or parsing fails
+            ModelRefused: If the model refuses, including its explanation.
+            ModelResponseError: If the response is incomplete or cannot be parsed.
+            Exception: Provider SDK errors propagate unchanged for caller retry policies.
         """
         # Build prompt
         prompt = self.prompt_builder.build_combined_prompt(context)
         self.last_prompt = prompt
+        self.last_response = None
+        self.last_token_usage = None
 
         logger.debug(f"Generated prompt ({len(prompt)} chars)")
 
-        # Call OpenAI API
-        try:
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are an expert at generating formal compliance verification code.",
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    },
-                ],
-                temperature=self.temperature,
-                max_tokens=self.max_tokens,
-            )
+        # Preserve provider exception types so callers can choose which to retry.
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are an expert at generating formal compliance verification code.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=self.temperature,
+            max_tokens=self.max_tokens,
+        )
 
-            # Extract response
-            content = response.choices[0].message.content
-            self.last_response = content
-
-            # Track token usage
-            if response.usage:
-                self.last_token_usage = {
-                    "prompt_tokens": response.usage.prompt_tokens,
-                    "completion_tokens": response.usage.completion_tokens,
-                    "total_tokens": response.usage.total_tokens,
-                }
-
+        usage = getattr(response, "usage", None)
+        if usage is not None:
+            self.last_token_usage = {
+                "prompt_tokens": usage.prompt_tokens,
+                "completion_tokens": usage.completion_tokens,
+                "total_tokens": usage.total_tokens,
+            }
             logger.info(
-                f"Generated proof: {response.usage.total_tokens} tokens "
-                f"(prompt: {response.usage.prompt_tokens}, "
-                f"completion: {response.usage.completion_tokens})"
+                f"Generated proof: {usage.total_tokens} tokens "
+                f"(prompt: {usage.prompt_tokens}, completion: {usage.completion_tokens})"
             )
 
-        except Exception as e:
-            logger.error(f"OpenAI API call failed: {e}")
-            raise RuntimeError(f"Failed to generate proof: {e}")
+        if not getattr(response, "choices", None):
+            raise ModelResponseError("Model response has no choices")
+        choice = response.choices[0]
+        message = getattr(choice, "message", None)
+        refusal = getattr(message, "refusal", None)
+        if refusal:
+            raise ModelRefused(refusal)
+        finish_reason = getattr(choice, "finish_reason", None)
+        if finish_reason not in (None, "stop"):
+            raise ModelResponseError(f"Incomplete model response: {finish_reason}")
+        content = getattr(message, "content", None)
+        self.last_response = content
 
         # Parse response
         try:
             datalog_code, squirrel_code = self._parse_response(content)
-        except Exception as e:
+        except ValueError as e:
             logger.error(f"Failed to parse LLM response: {e}")
             logger.debug(f"Response content:\n{content}")
-            raise RuntimeError(f"Failed to parse generated code: {e}")
+            raise ModelResponseError(f"Failed to parse generated code: {e}") from e
 
         # Create proof object
         proof = GeneratedComplianceProof(
@@ -227,7 +242,7 @@ class OpenAIProofGenerator(LLMProofGenerator):
 
     def _parse_response(
         self,
-        content: str,
+        content: Optional[str],
     ) -> Tuple[GeneratedDatalogCode, GeneratedSquirrelCode]:
         """Parse LLM response to extract Datalog and Squirrel code.
 
@@ -240,6 +255,9 @@ class OpenAIProofGenerator(LLMProofGenerator):
         Raises:
             ValueError: If parsing fails
         """
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Empty or non-text model content")
+
         # Extract Datalog rules
         datalog_match = re.search(
             r"```datalog\s*\n(.*?)\n```",
@@ -279,6 +297,8 @@ class OpenAIProofGenerator(LLMProofGenerator):
             raise ValueError("Could not find Squirrel code block in response")
 
         squirrel_code_text = squirrel_match.group(1).strip()
+        if not datalog_rules or not squirrel_code_text:
+            raise ValueError("Empty generated code block")
 
         # Extract metadata from response
 
@@ -380,4 +400,4 @@ class OpenAIProofGenerator(LLMProofGenerator):
         return []
 
 
-__all__ = ["OpenAIProofGenerator"]
+__all__ = ["ModelRefused", "ModelResponseError", "OpenAIProofGenerator"]

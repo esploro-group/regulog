@@ -1,6 +1,6 @@
 """Bridge tests need carveout (Python 3.10+, installed from GitHub).
 
-Without it every test module except ``test_unavailable.py`` is skipped, so the
+Without it only the availability and fake-provider tests run, so the
 rest of the workspace's CI passes with carveout absent. The ``carveout`` CI
 job installs it and runs them all.
 """
@@ -28,7 +28,7 @@ from bridge_support import FIXTURE_PACK  # noqa: E402
 if not HAVE_CARVEOUT:
     collect_ignore_glob = [
         p.name for p in Path(__file__).resolve().parent.glob("test_*.py")
-        if p.name != "test_unavailable.py"
+        if p.name not in ("test_unavailable.py", "test_llm_failures.py")
     ]
 
 
