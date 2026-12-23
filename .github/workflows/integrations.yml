@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework]
+        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework, pydantic-ai]
         resolution: [locked, latest]
         python: ["3.12"]
         include:
@@ -38,6 +38,7 @@ jobs:
           - { framework: autogen, packages: "autogen-agentchat autogen-core autogen-ext" }
           - { framework: claude, packages: "claude-agent-sdk" }
           - { framework: agent-framework, packages: "agent-framework-core", test_module: agent_framework }
+          - { framework: pydantic-ai, packages: "pydantic-ai-slim", test_module: pydantic_ai }
     env:
       # The tests run offline; make sure no real key is ever picked up.
       OPENAI_API_KEY: ""
