@@ -169,7 +169,8 @@ class TestOpenAIGenerator:
             mock_openai.OpenAI = Mock(return_value=mock_client)
 
             mock_response = Mock()
-            mock_response.choices = [Mock()]
+            mock_response.choices = [Mock(finish_reason="stop")]
+            mock_response.choices[0].message.refusal = None
             mock_response.choices[0].message.content = """
 ## DATALOG RULES
 

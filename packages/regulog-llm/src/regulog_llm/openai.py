@@ -185,7 +185,7 @@ class OpenAIProofGenerator(LLMProofGenerator):
         choice = response.choices[0]
         message = getattr(choice, "message", None)
         refusal = getattr(message, "refusal", None)
-        if refusal:
+        if isinstance(refusal, str) and refusal.strip():
             raise ModelRefused(refusal)
         finish_reason = getattr(choice, "finish_reason", None)
         if finish_reason not in (None, "stop"):
