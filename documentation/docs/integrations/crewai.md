@@ -72,7 +72,7 @@ and the verdict is `released`. Blocked, escalated and refused verdicts
 stop execution. Errors during verification or scenario construction
 also block execution.
 
-CrewAI displays a generic message when a hook blocks a tool call.
+CrewAI shows a generic message when a hook blocks a tool call.
 Inspect `gate.decisions` for the full verdict, reasons and proof ID
 when available.
 
@@ -118,7 +118,7 @@ print(result)
 
 `ComplianceCrew(search_tool=None, verifier=None, llm=None, regulations=None, verbose=False)`. Accessors: `crew.crew` (the `crewai.Crew`), `crew.compliance_agent.agent`, `crew.search_task.task`, `crew.verify_task.task`, `crew.tools`. `ComplianceAgent`, `RegulationSearchTask` and `ComplianceVerifyTask` are the parts, if you want to assemble your own crew.
 
-For tests, pass a `crewai.BaseLLM` subclass that replays fixed turns as `llm=`; see `tests/test_e2e_crewai.py`.
+For tests, pass a `crewai.BaseLLM` subclass that returns fixed turns as `llm=`; see `tests/test_e2e_crewai.py`.
 
 ---
 

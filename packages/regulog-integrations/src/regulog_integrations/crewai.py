@@ -23,7 +23,6 @@ from regulog_integrations.base import ComplianceGate, _run_sync, error_payload, 
 
 try:
     from crewai import Agent, Task, Crew
-    from crewai.hooks import register_before_tool_call_hook, unregister_before_tool_call_hook
     from crewai.tools import BaseTool as CrewBaseTool
     CREWAI_AVAILABLE = True
 except ImportError:
@@ -32,6 +31,16 @@ except ImportError:
     Task = None
     Crew = None
     CrewBaseTool = object
+
+# Tool-call hooks arrived in a later CrewAI release than the tools above, so an
+# older CrewAI keeps the tools working and only the hook is unavailable.
+try:
+    from crewai.hooks import register_before_tool_call_hook, unregister_before_tool_call_hook
+    CREWAI_HOOKS_AVAILABLE = True
+except ImportError:
+    CREWAI_HOOKS_AVAILABLE = False
+    register_before_tool_call_hook = None
+    unregister_before_tool_call_hook = None
 
 _INSTALL_HINT = "CrewAI is not installed. Install it with: pip install regulog-integrations[crewai]"
 
@@ -52,6 +61,11 @@ class RegulogToolCallHook:
     ) -> None:
         if not CREWAI_AVAILABLE:
             raise ImportError(_INSTALL_HINT)
+        if not CREWAI_HOOKS_AVAILABLE:
+            raise ImportError(
+                "This CrewAI version has no tool-call hooks (crewai.hooks). "
+                "Upgrade CrewAI, or wrap each tool with ComplianceGate.guard."
+            )
         self.gate = gate if gate is not None else ComplianceGate()
         self.describe = describe
         if isinstance(tools, str):
