@@ -23,6 +23,7 @@ All notable changes to `regulog-integrations` are recorded here. Format: [Keep a
 - Every adapter fails closed: a verifier or search error gives an `escalated`, non-compliant result instead of raising.
 
 ### Fixed
+- Replace unavailable PyPI install commands with source-checkout instructions; make `regulog-search` an explicit `search` extra and import it only when a default retriever is requested. Add dependency and clean-install regression checks for the PydanticAI extra (#116).
 - LangChain: `tool.invoke()` raised `TypeError`, and the model was shown a single `kwargs` argument, so the scenario never reached the verifier.
 - CrewAI: `ComplianceCrew` never gave its agent the regulog tools and dropped `kickoff(inputs=...)`, so the model answered without running regulog.
 - `RegulogAgentOptions.for_demo(max_turns=...)` raised `TypeError`.

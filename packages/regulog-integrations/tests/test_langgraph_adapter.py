@@ -50,7 +50,7 @@ class TestComplianceGraphBuilder:
     def test_build_compliance_graph(self, monkeypatch):
         """build_compliance_graph returns a compiled graph."""
         monkeypatch.setattr(
-            "regulog_integrations.langgraph.ZVectorSearchTool.search", AsyncMock(return_value=[])
+            "regulog_search.ZVectorSearchTool.search", AsyncMock(return_value=[])
         )
         graph = build_compliance_graph()
         assert graph is not None

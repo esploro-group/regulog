@@ -1,178 +1,106 @@
 # Installation
 
-!!! warning "Not on PyPI yet"
-    No regulog package has been published to PyPI, so the `pip install` commands on this page
-    do not work yet. Until the first release, install from a checkout:
-
-    ```bash
-    git clone https://github.com/esploro-group/regulog && cd regulog
-    uv sync --all-packages --all-extras
-    uv run regulog demo
-    ```
-
-    [Try it in a minute](try-it.md) walks through the same steps.
-
-This guide covers installing regulog for both users and developers.
-
----
+regulog packages are not on PyPI yet. The repository root is a uv workspace,
+not an installable Python package. Use a source checkout; a pip install of the
+repository root cannot build it, and installing only an adapter subdirectory
+with pip cannot resolve the unpublished sibling packages.
 
 ## Requirements
 
-- Python 3.9 or higher
-- pip or pipx for installation
-- (Optional) Rust toolchain for native extensions
+- [uv](https://docs.astral.sh/uv/) and a regulog source checkout
+- Python 3.9+ for the verification core; Python 3.12 for the adapter CI matrix
+- PydanticAI, AutoGen and Claude Agent SDK extras need Python 3.10+;
+  Microsoft Agent Framework needs Python 3.11+
 
----
+Run the commands below from the repository root. `--frozen` uses its `uv.lock`
+and `uv sync` creates `.venv`. Use `uv run --no-sync python your_script.py` to
+run code in that environment without changing the selected extras.
 
-## Quick Install
+## Basic installation
 
-Install regulog using pip:
-
-```bash
-pip install regulog
-```
-
----
-
-## Installation Options
-
-### Basic Installation
-
-For basic Python-only functionality:
+The verification kernel needs no retrieval or ML packages:
 
 ```bash
-pip install regulog
+uv sync --frozen --package regulog-core
 ```
 
-### With Framework Integrations
+## Installation options
 
-Install with specific framework support:
+### With framework integrations
 
-=== "LangChain"
-
-    ```bash
-    pip install "regulog-integrations[langchain]"
-    ```
-
-=== "LangGraph"
-
-    ```bash
-    pip install "regulog-integrations[langgraph]"
-    ```
-
-=== "CrewAI"
-
-    ```bash
-    pip install "regulog-integrations[crewai]"
-    ```
-
-=== "AutoGen"
-
-    ```bash
-    pip install "regulog-integrations[autogen]"
-    ```
-
-=== "Claude Agent SDK"
-
-    ```bash
-    pip install "regulog-integrations[claude]"
-    ```
-
-=== "PydanticAI"
-
-    ```bash
-    pip install "regulog-integrations[pydantic-ai]"
-    ```
-
-=== "All Integrations"
-
-    ```bash
-    pip install "regulog-integrations[all]"
-    ```
-
----
-
-## Development Installation
-
-For contributing or development work:
+Choose one framework extra. For example, to install PydanticAI:
 
 ```bash
-# Clone the repository
-git clone https://github.com/esploro-group/regulog.git
-cd regulog
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# or: .\venv\Scripts\activate  # Windows
-
-# Install in development mode
-pip install -e ".[dev,all]"
+uv sync --frozen --package regulog-integrations --extra pydantic-ai
 ```
 
----
+Replace `pydantic-ai` with `langchain`, `langgraph`, `crewai`, `autogen`, `claude`
+or `agent-framework`, or use `all` for every framework. Repeat `--extra` to
+select several. The [adapter pages](../integrations/index.md) describe each API.
 
-## Building with Rust Core
+The base adapter install needs `regulog-core`, Pydantic and structlog. The
+PydanticAI extra adds `pydantic-ai-slim`, without torch, transformers or spaCy.
+Gates and verification tools can use supplied rules without retrieval.
 
-regulog includes optional Rust extensions for high-performance vector operations. To build with Rust:
+### Optional retrieval
+
+The `search` extra adds `regulog-search` with its ML dependencies, including
+torch, transformers, sentence-transformers and spaCy. Select it alongside your
+framework for the bundled retrieval tools and workflows:
 
 ```bash
-# Install Rust (if not already installed)
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-
-# Build the Rust extension
-cd regulog-core
-cargo build --release
-
-# Install with maturin
-pip install maturin
-maturin develop --release
+uv sync --frozen --package regulog-integrations --extra pydantic-ai --extra search
 ```
 
----
+This extra is also needed by the default retrievers in `compliance_tools`,
+`RegulogMcpServer`, `ComplianceCrew` and the compliance graph. A custom
+`search_tool` can be passed without installing `regulog-search`.
+The `all` extra selects every framework; retrieval remains a separate choice.
 
-## Verify Installation
+### A separate environment
 
-Test that regulog is installed correctly:
+For a fresh environment that resolves current framework versions, explicitly
+install both local packages so the installer can resolve `regulog-core`:
 
-```python
-import regulog
-print(regulog.get_version())
-
-# Check engine availability
-from regulog import RegulogEngine
-engine = RegulogEngine()
-stats = engine.get_stats()
-print(f"Rust core available: {stats['rust_core_available']}")
+```bash
+uv venv
+uv pip install -e packages/regulog-core -e "packages/regulog-integrations[pydantic-ai]"
 ```
 
----
+Use this route as an alternative to workspace sync. Plain pip also needs both
+local directories explicitly supplied in an activated virtual environment.
 
-## Dependencies
+For retrieval with this route, also include `-e packages/regulog-search` and
+select `packages/regulog-integrations[pydantic-ai,search]`.
+The CI installation job checks the workspace command and the `uv pip` command
+in separate fresh environments and asserts that no retrieval or ML packages
+are installed before adding test tools. Remote VCS installation is not covered
+by that check.
 
-regulog's core dependencies include:
+## Development installation
 
-| Package | Purpose |
-|---------|---------|
-| `zvec` | Vector storage and search |
-| `sentence-transformers` | Embeddings (`all-MiniLM-L6-v2` by default) |
-| `transformers`, `torch` | Model runtime for embeddings |
-| `pdfplumber`, `pypdf2` | PDF extraction |
-| `spacy` | Concept extraction for the predicate-signature index |
-| `pydantic` | Type-safe configuration and data shapes |
-| `structlog`, `rich` | Structured logging and pretty-printed CLI output |
+For the whole workspace, including retrieval and all framework extras:
 
-Optional extras add framework adapters and LLM providers — see [Installation Options](#installation-options) above and `pyproject.toml` for the full matrix.
+```bash
+uv sync --all-packages --all-extras
+```
 
-!!! note "Heavy Dependencies"
-    regulog pulls `torch`, `transformers`, and `sentence-transformers` for embeddings.
-    The verification core (`ComplianceVerifier`, `PythonDatalogBackend`) works without
-    them when you supply pre-loaded regulations and skip the embedding-based search —
-    the keyword-fallback path in `ZVectorSearchTool` is fully functional in that mode.
+This is the contributor environment, with optional dependencies included. See
+the checkout's `CONTRIBUTING.md` for the repository checks.
 
----
+## Verify installation
 
-## Next Steps
+For the PydanticAI route:
 
-- [Quick Start](quickstart.md) - Get started in 5 minutes
-- [First Verification](first-verification.md) - Run your first compliance check
+```bash
+uv run --no-sync python -c "from regulog_integrations.pydantic_ai import RegulogComplianceTool; print(RegulogComplianceTool().as_tool().name)"
+```
+
+This checks that the framework tool can be constructed; it does not contact a
+model provider. For a complete CLI installation and offline tour, see
+[Try it in a minute](try-it.md).
+
+## Next steps
+
+- [Quick Start](quickstart.md)
+- [First Verification](first-verification.md)

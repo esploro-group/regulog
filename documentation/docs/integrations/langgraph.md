@@ -8,9 +8,22 @@ Tested with `langgraph` 1.0.7 (locked) and 1.3.3 (newest): compiled graphs run w
 
 ## Install
 
+From a regulog source checkout with [uv](https://docs.astral.sh/uv/) installed,
+run this at the repository root (regulog is not on PyPI):
+
 ```bash
-pip install "regulog-integrations[langgraph]"
+uv sync --frozen --package regulog-integrations --extra langgraph
 ```
+
+Run scripts with `uv run --no-sync python your_script.py`. Gates and verification
+with supplied rules do not need retrieval. For the retrieval examples below, use:
+
+```bash
+uv sync --frozen --package regulog-integrations --extra langgraph --extra search
+```
+
+The `search` extra installs `regulog-search` and its ML dependencies. A custom
+`search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
 Source: [`regulog_integrations/langgraph.py`](https://github.com/esploro-group/regulog/blob/main/packages/regulog-integrations/src/regulog_integrations/langgraph.py).
 
@@ -143,7 +156,7 @@ async for chunk in graph.astream({
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ImportError: LangGraph is not installed` | Extra not installed. | `pip install "regulog-integrations[langgraph]"` |
+| `ImportError: LangGraph is not installed` | Extra not installed. | `uv sync --frozen --package regulog-integrations --extra langgraph` |
 | The verdict is `escalated` for a request you expected to be blocked | Retrieval did not return the rule that fires. | Check `compliance_result["regulations_retrieved"]`; widen retrieval or check every rule. |
 
 ## Tests

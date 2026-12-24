@@ -10,9 +10,12 @@ description: Add a regulog compliance gate to an AI agent so it checks an action
 ## Steps
 
 1. **Find the action.** Locate the tool or function that sends, pays, trades or recommends. Confirm with the user which one to guard; guard the action itself, not only the prompt.
-2. **Install regulog in their project** from git (it is not on PyPI):
-   `uv add "regulog-integrations[<framework>] @ git+https://github.com/esploro-group/regulog#subdirectory=packages/regulog-integrations"`
-   with `<framework>` one of `langchain`, `langgraph`, `crewai`, `autogen`, `claude`. For carveout packs also add `regulog-carveout` the same way (`#subdirectory=packages/regulog-carveout`, Python 3.10+).
+2. **Install regulog** from a source checkout (it is not on PyPI). At the checkout root, run
+   `uv sync --frozen --package regulog-integrations --extra <framework>`
+   with `<framework>` one of `langchain`, `langgraph`, `crewai`, `autogen`, `claude`, `pydantic-ai` or `agent-framework`.
+   Run scripts with `uv run --no-sync python your_script.py`. Add `--extra search` only for bundled retrieval.
+   For installation into a separate environment, supply both local package directories as described in
+   `documentation/docs/getting-started/installation.md`. For carveout packs, follow `documentation/docs/carveout.md` (Python 3.10+).
 3. **Choose the rules** with the user (see the `regulog-check` skill): a carveout pack (`CarveoutVerifier("<pack-id>")` from `regulog_carveout`), their own rules (`regulations=[{"id": ..., "text": ...}]`), or a sample pack for a demo only.
 4. **Wrap the action**, following the adapter page for their framework, not memory:
    https://github.com/esploro-group/regulog/tree/main/documentation/docs/integrations

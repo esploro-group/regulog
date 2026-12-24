@@ -365,8 +365,10 @@ flowchart LR
     V --> PR[("Proof records, replayable")]
 ```
 
-In a checkout, `uv sync --all-packages --all-extras` installs every adapter. The packages are not
-on PyPI yet; once they are, `pip install "regulog-integrations[<extra>]"` installs one. Each
+From a checkout, `uv sync --frozen --package regulog-integrations --extra pydantic-ai`
+installs the PydanticAI adapter; substitute any framework extra below. The packages are not
+on PyPI yet. Add `--extra search` for retrieval and its ML dependencies; gates and verification
+with supplied rules need neither. Run scripts with `uv run --no-sync python your_script.py`. Each
 adapter offers regulog as a tool the model can call, and `ComplianceGate` guards the action itself: wrap the function that places
 the order or sends the promotion, and it only runs when regulog releases the call.
 

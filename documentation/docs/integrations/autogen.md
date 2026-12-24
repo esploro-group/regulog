@@ -10,9 +10,22 @@ The legacy 0.2 API (`from autogen import ConversableAgent`, `register_function`)
 
 ## Install
 
+From a regulog source checkout with [uv](https://docs.astral.sh/uv/) installed,
+run this at the repository root (regulog is not on PyPI):
+
 ```bash
-pip install "regulog-integrations[autogen]"   # autogen-agentchat + autogen-ext, Python 3.10+
+uv sync --frozen --package regulog-integrations --extra autogen   # autogen-agentchat + autogen-ext, Python 3.10+
 ```
+
+Run scripts with `uv run --no-sync python your_script.py`. Gates and verification
+with supplied rules do not need retrieval. For the retrieval examples below, use:
+
+```bash
+uv sync --frozen --package regulog-integrations --extra autogen --extra search
+```
+
+The `search` extra installs `regulog-search` and its ML dependencies. A custom
+`search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
 Source: [`regulog_integrations/autogen.py`](https://github.com/esploro-group/regulog/blob/main/packages/regulog-integrations/src/regulog_integrations/autogen.py).
 
@@ -97,7 +110,7 @@ print(result.messages[-1].content)
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ImportError: AutoGen is not installed` | Extra not installed, or Python 3.9. | `pip install "regulog-integrations[autogen]"` on Python 3.10+. |
+| `ImportError: AutoGen is not installed` | Extra not installed, or Python 3.9. | `uv sync --frozen --package regulog-integrations --extra autogen` on Python 3.10+. |
 | `ModuleNotFoundError: No module named 'autogen'` in your own code | You are using the 0.2 API. | Move to `autogen_agentchat` (see above). |
 | `ValueError: The model does not support function calling.` | The model client's `model_info` says no function calling. | Use a client and model with function calling. |
 

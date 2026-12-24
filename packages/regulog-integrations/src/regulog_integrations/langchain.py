@@ -12,7 +12,7 @@ LangChain 1.x, :class:`RegulogToolMiddleware` does the same for every tool
 call an agent makes: pass it to ``create_agent(..., middleware=[...])`` and a
 call regulog does not release never runs.
 
-Optional dependency: ``pip install regulog-integrations[langchain]``
+From the regulog checkout root: ``uv sync --frozen --package regulog-integrations --extra langchain``
 """
 
 import json
@@ -29,7 +29,7 @@ from regulog_integrations.base import (
     verify_payload,
 )
 from regulog_core import ComplianceVerifier, ClientProfile, PythonDatalogBackend, Fact, Rule  # noqa: F401
-from regulog_search import ZVectorSearchTool
+from regulog_integrations._search import SearchTool, default_search_tool
 
 try:
     from langchain_core.tools import BaseTool
@@ -48,10 +48,13 @@ except ImportError:
     AgentMiddleware = object
     ToolMessage = None
 
-_INSTALL_HINT = "LangChain is not installed. Install it with: pip install regulog-integrations[langchain]"
+_INSTALL_HINT = (
+    "LangChain is not installed. From the regulog checkout root, run: "
+    "uv sync --frozen --package regulog-integrations --extra langchain"
+)
 _MIDDLEWARE_INSTALL_HINT = (
-    "LangChain middleware needs langchain>=1.0. Install it with: "
-    'pip install "regulog-integrations[langchain]"'
+    "LangChain middleware needs langchain>=1.0. From the regulog checkout root, run: "
+    'uv sync --frozen --package regulog-integrations --extra langchain'
 )
 
 
@@ -150,11 +153,11 @@ class RegulogRegulationRetriever(BaseTool if LANGCHAIN_AVAILABLE else object):
     )
     args_schema: Type[BaseModel] = RetrieverInput
 
-    def __init__(self, search_tool: Optional[ZVectorSearchTool] = None):
+    def __init__(self, search_tool: Optional[SearchTool] = None):
         if not LANGCHAIN_AVAILABLE:
             raise ImportError(_INSTALL_HINT)
         super().__init__()
-        self._search_tool = search_tool or ZVectorSearchTool()
+        self._search_tool = search_tool or default_search_tool("langchain")
 
     async def _arun(self, query: str, top_k: int = 5, **_: Any) -> List[Dict[str, Any]]:
         results = await self._search_tool.search(query, top_k=top_k)

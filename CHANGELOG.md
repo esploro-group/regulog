@@ -34,6 +34,7 @@ has been published to PyPI or crates.io yet.
   before (#62).
 
 ### Fixed (correctness and fail-open bugs)
+- Framework adapter install hints and docs now use source-checkout commands; retrieval is an opt-in `search` extra, with clean-install CI checks that the PydanticAI extra excludes torch, transformers and spaCy (#116).
 - Model failures now escalate each affected judge principle with a reason; proof generation preserves refusal text and provider error types, and fact extraction rejects unusable replies. Added offline failure matrices and opt-in simllm checks (#98).
 - **Persisted CLI records store a rule-pack content hash** ([#7](https://github.com/esploro-group/regulog/issues/7)): `regulog verify --persist` now records the SHA-256 content hash of the resolved regulations in `rule_pack_digests` instead of the rules-file path or pack name, and `regulog replay` reports `rule_pack_digest_drift` (with the stored and current digests) when the rules have changed since the proof was recorded.
 - **The four `.claude/skills/` skills have front matter** ([#95](https://github.com/esploro-group/regulog/issues/95)): `name` and a "Use when"

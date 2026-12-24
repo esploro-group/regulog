@@ -1,28 +1,26 @@
 # Integrations Overview
 
-!!! warning "Not on PyPI yet"
-    No regulog package has been published to PyPI, so the `pip install` commands on this page
-    do not work yet. Until the first release, install from a checkout:
+The regulog packages are not on PyPI. Obtain a source checkout and install
+[uv](https://docs.astral.sh/uv/), then run the selected command below at the
+repository root. The commands use the checkout's lockfile and create `.venv`.
+Run scripts with `uv run --no-sync python your_script.py`.
 
-    ```bash
-    git clone https://github.com/esploro-group/regulog && cd regulog
-    uv sync --all-packages --all-extras
-    uv run regulog demo
-    ```
-
-    [Try it in a minute](../getting-started/try-it.md) walks through the same steps.
+Gates and verification with supplied rules do not need `regulog-search` or its
+ML dependencies. Add `--extra search` to the same command for the bundled
+retrieval tools and workflows, or supply your own `search_tool`.
+See [installation options](../getting-started/installation.md) for separate environments.
 
 regulog ships adapters for seven Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
 
 | Framework | Install | Adapter doc |
 | --- | --- | --- |
-| **LangChain** | `pip install "regulog-integrations[langchain]"` | [LangChain →](langchain.md) |
-| **LangGraph** | `pip install "regulog-integrations[langgraph]"` | [LangGraph →](langgraph.md) |
-| **CrewAI** | `pip install "regulog-integrations[crewai]"` | [CrewAI →](crewai.md) |
-| **Microsoft Agent Framework** | `uv sync --package regulog-integrations --extra agent-framework` (Python 3.11+) | [Microsoft Agent Framework →](agent-framework.md) |
-| **AutoGen** | `pip install "regulog-integrations[autogen]"` (Python 3.10+) | [AutoGen →](autogen.md) |
-| **Claude Agent SDK** | `pip install "regulog-integrations[claude]"` (Python 3.10+) | [Claude Agent SDK →](claude-sdk.md) |
-| **PydanticAI** | `pip install "regulog-integrations[pydantic-ai]"` (Python 3.10+) | [PydanticAI →](pydantic-ai.md) |
+| **LangChain** | `uv sync --frozen --package regulog-integrations --extra langchain` | [LangChain →](langchain.md) |
+| **LangGraph** | `uv sync --frozen --package regulog-integrations --extra langgraph` | [LangGraph →](langgraph.md) |
+| **CrewAI** | `uv sync --frozen --package regulog-integrations --extra crewai` | [CrewAI →](crewai.md) |
+| **Microsoft Agent Framework** | `uv sync --frozen --package regulog-integrations --extra agent-framework` (Python 3.11+) | [Microsoft Agent Framework →](agent-framework.md) |
+| **AutoGen** | `uv sync --frozen --package regulog-integrations --extra autogen` (Python 3.10+) | [AutoGen →](autogen.md) |
+| **Claude Agent SDK** | `uv sync --frozen --package regulog-integrations --extra claude` (Python 3.10+) | [Claude Agent SDK →](claude-sdk.md) |
+| **PydanticAI** | `uv sync --frozen --package regulog-integrations --extra pydantic-ai` (Python 3.10+) | [PydanticAI →](pydantic-ai.md) |
 
 To use regulog *from* a coding agent such as Claude Code or Codex (ask it to check a draft, rather than wiring regulog into your own agent), see [Coding agents](agent-harnesses.md).
 

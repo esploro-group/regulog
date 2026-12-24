@@ -8,7 +8,7 @@ from the model.
 Use :class:`RegulogToolCallHook` to check calls before execution, or wrap
 an individual tool with ``ComplianceGate.guard``.
 
-Optional dependency: ``pip install regulog-integrations[crewai]``
+From the regulog checkout root: ``uv sync --frozen --package regulog-integrations --extra crewai``
 """
 
 import json
@@ -17,7 +17,7 @@ from typing import Any, Callable, Collection, Dict, List, Mapping, Optional, Typ
 from pydantic import BaseModel, Field
 
 from regulog_core import ComplianceVerifier, ClientProfile  # noqa: F401
-from regulog_search import ZVectorSearchTool
+from regulog_integrations._search import SearchTool, default_search_tool
 
 from regulog_integrations.base import ComplianceGate, _run_sync, error_payload, verify_payload
 
@@ -42,7 +42,10 @@ except ImportError:
     register_before_tool_call_hook = None
     unregister_before_tool_call_hook = None
 
-_INSTALL_HINT = "CrewAI is not installed. Install it with: pip install regulog-integrations[crewai]"
+_INSTALL_HINT = (
+    "CrewAI is not installed. From the regulog checkout root, run: "
+    "uv sync --frozen --package regulog-integrations --extra crewai"
+)
 
 
 class RegulogToolCallHook:
@@ -177,11 +180,11 @@ class RegulogSearchCrewTool(CrewBaseTool):
     description: str = "Search financial regulations; returns id, title, text and authority."
     args_schema: Type[BaseModel] = _SearchArgs
 
-    def __init__(self, search_tool: Optional[ZVectorSearchTool] = None, **kwargs: Any):
+    def __init__(self, search_tool: Optional[SearchTool] = None, **kwargs: Any):
         if not CREWAI_AVAILABLE:
             raise ImportError(_INSTALL_HINT)
         super().__init__(**kwargs)
-        self._search_tool = search_tool or ZVectorSearchTool()
+        self._search_tool = search_tool or default_search_tool("crewai")
 
     def _run(self, query: str, top_k: int = 5, **_: Any) -> List[Dict[str, Any]]:
         results = _run_sync(self._search_tool.search(query, top_k=top_k))
@@ -230,10 +233,10 @@ class ComplianceAgent:
 class RegulationSearchTask:
     """CrewAI Task: retrieve the regulations relevant to ``{scenario}``."""
 
-    def __init__(self, search_tool: Optional[ZVectorSearchTool] = None, agent: Optional[Any] = None):
+    def __init__(self, search_tool: Optional[SearchTool] = None, agent: Optional[Any] = None):
         if not CREWAI_AVAILABLE:
             raise ImportError(_INSTALL_HINT)
-        self.search_tool = search_tool or ZVectorSearchTool()
+        self.search_tool = search_tool or default_search_tool("crewai")
         self.task = Task(
             description=(
                 "Use the regulog_regulation_search tool to find the regulations relevant "
@@ -275,7 +278,7 @@ class ComplianceCrew:
 
     def __init__(
         self,
-        search_tool: Optional[ZVectorSearchTool] = None,
+        search_tool: Optional[SearchTool] = None,
         verifier: Optional[ComplianceVerifier] = None,
         llm: Optional[Any] = None,
         regulations: Optional[List[Any]] = None,
@@ -283,7 +286,7 @@ class ComplianceCrew:
     ):
         if not CREWAI_AVAILABLE:
             raise ImportError(_INSTALL_HINT)
-        search_tool = search_tool or ZVectorSearchTool()
+        search_tool = search_tool or default_search_tool("crewai")
         verifier = verifier or ComplianceVerifier(search_tool=search_tool)
         self.tools = [
             RegulogSearchCrewTool(search_tool=search_tool),

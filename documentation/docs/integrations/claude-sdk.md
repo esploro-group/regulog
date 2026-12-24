@@ -8,9 +8,22 @@ Tested with `claude-agent-sdk` 0.1.71 (locked) and 0.2.195 (newest), at the SDK 
 
 ## Install
 
+From a regulog source checkout with [uv](https://docs.astral.sh/uv/) installed,
+run this at the repository root (regulog is not on PyPI):
+
 ```bash
-pip install "regulog-integrations[claude]"    # claude-agent-sdk>=0.1.63, Python 3.10+
+uv sync --frozen --package regulog-integrations --extra claude    # claude-agent-sdk>=0.1.63, Python 3.10+
 ```
+
+Run scripts with `uv run --no-sync python your_script.py`. Gates and verification
+with supplied rules do not need retrieval. For the retrieval examples below, use:
+
+```bash
+uv sync --frozen --package regulog-integrations --extra claude --extra search
+```
+
+The `search` extra installs `regulog-search` and its ML dependencies. A custom
+`search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
 A live session also needs the Claude Code CLI and credentials, per the SDK docs.
 
@@ -98,7 +111,7 @@ See [Reference → Agent SDK config](../reference/agent-sdk.md) for every option
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ImportError: claude-agent-sdk is not installed` | Extra not installed, or Python 3.9. | `pip install "regulog-integrations[claude]"` on Python 3.10+. |
+| `ImportError: claude-agent-sdk is not installed` | Extra not installed, or Python 3.9. | `uv sync --frozen --package regulog-integrations --extra claude` on Python 3.10+. |
 | `TypeError: ... unexpected keyword argument 'skills'` | `claude-agent-sdk` older than 0.1.63. | Upgrade the SDK. |
 | The guard never fires | `matcher` does not match the tool name. | MCP tools are named `mcp__<server>__<tool>`. |
 | Skills not picked up | `.claude/skills/` is not in the session's `cwd`. | Run from the regulog repo root, or copy the skill packs into your project. |

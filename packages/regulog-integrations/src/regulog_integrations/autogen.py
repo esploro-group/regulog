@@ -9,13 +9,13 @@ To guard an action tool (only run it when regulog releases it), wrap the
 function with :class:`regulog_integrations.base.ComplianceGate` and pass it to
 ``FunctionTool`` or straight into ``AssistantAgent(tools=[...])``.
 
-Optional dependency: ``pip install regulog-integrations[autogen]`` (Python 3.10+).
+From the regulog checkout root: ``uv sync --frozen --package regulog-integrations --extra autogen`` (Python 3.10+).
 """
 
 from typing import Any, Dict, List, Mapping, Optional
 
 from regulog_core import ComplianceVerifier
-from regulog_search import ZVectorSearchTool
+from regulog_integrations._search import SearchTool, default_search_tool
 
 from regulog_integrations.base import ComplianceGate, format_verdict, verify_payload
 
@@ -29,12 +29,13 @@ except ImportError:
     FunctionTool = None
 
 _INSTALL_HINT = (
-    "AutoGen is not installed. Install it with: pip install regulog-integrations[autogen]"
+    "AutoGen is not installed. From the regulog checkout root, run: "
+    "uv sync --frozen --package regulog-integrations --extra autogen"
 )
 
 
 def compliance_tools(
-    search_tool: Optional[ZVectorSearchTool] = None,
+    search_tool: Optional[SearchTool] = None,
     verifier: Optional[ComplianceVerifier] = None,
     regulations: Optional[List[Any]] = None,
     client_profile: Optional[Mapping[str, Any]] = None,
@@ -54,7 +55,7 @@ def compliance_tools(
     if not AUTOGEN_AVAILABLE:
         raise ImportError(_INSTALL_HINT)
 
-    _search_tool = search_tool or ZVectorSearchTool()
+    _search_tool = search_tool or default_search_tool("autogen")
     _verifier = verifier or ComplianceVerifier(search_tool=_search_tool)
     _pinned = client_profile
 
@@ -111,7 +112,7 @@ Always include the proof ID in your response.
         self,
         model_client: Any,
         name: str = "regulog_compliance_assistant",
-        search_tool: Optional[ZVectorSearchTool] = None,
+        search_tool: Optional[SearchTool] = None,
         verifier: Optional[ComplianceVerifier] = None,
         regulations: Optional[List[Any]] = None,
         client_profile: Optional[Mapping[str, Any]] = None,

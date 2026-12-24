@@ -15,7 +15,7 @@ adapter exposes regulog in that shape:
   the function's typed signature, so PydanticAI builds its schema from it and
   the action only runs when regulog releases the call.
 
-Optional dependency: ``pip install regulog-integrations[pydantic-ai]`` (Python 3.10+).
+From the regulog checkout root: ``uv sync --frozen --package regulog-integrations --extra pydantic-ai`` (Python 3.10+).
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 from pydantic import BaseModel
 
 from regulog_core import ComplianceVerifier
-from regulog_search import ZVectorSearchTool
+from regulog_integrations._search import SearchTool, default_search_tool
 
 from regulog_integrations.base import (
     BaseRegulogTool,
@@ -45,7 +45,8 @@ except ImportError:  # pragma: no cover - exercised when the extra is absent
     PYDANTIC_AI_AVAILABLE = False
 
 _INSTALL_HINT = (
-    "PydanticAI is not installed. Install it with: pip install regulog-integrations[pydantic-ai]"
+    "PydanticAI is not installed. From the regulog checkout root, run: "
+    "uv sync --frozen --package regulog-integrations --extra pydantic-ai"
 )
 
 
@@ -139,11 +140,11 @@ class RegulogRegulationRetriever(BaseRegulogTool):
         "Pass 'query' (str) and optionally 'top_k' (int, default 5)."
     )
 
-    def __init__(self, search_tool: Optional[ZVectorSearchTool] = None):
+    def __init__(self, search_tool: Optional[SearchTool] = None):
         if not PYDANTIC_AI_AVAILABLE:
             raise ImportError(_INSTALL_HINT)
         super().__init__(self.name, self.description)
-        self._search_tool = search_tool or ZVectorSearchTool()
+        self._search_tool = search_tool or default_search_tool("pydantic-ai")
 
     async def _arun(
         self,
@@ -243,7 +244,7 @@ class RegulogOutputGuard:
 
 
 def compliance_tools(
-    search_tool: Optional[ZVectorSearchTool] = None,
+    search_tool: Optional[SearchTool] = None,
     verifier: Optional[ComplianceVerifier] = None,
     regulations: Optional[List[Any]] = None,
     client_profile: Optional[Mapping[str, Any]] = None,
@@ -256,7 +257,7 @@ def compliance_tools(
     """
     if not PYDANTIC_AI_AVAILABLE:
         raise ImportError(_INSTALL_HINT)
-    search = search_tool or getattr(verifier, "search_tool", None) or ZVectorSearchTool()
+    search = search_tool or getattr(verifier, "search_tool", None) or default_search_tool("pydantic-ai")
     return [
         RegulogRegulationRetriever(search_tool=search).as_tool(),
         RegulogComplianceTool(

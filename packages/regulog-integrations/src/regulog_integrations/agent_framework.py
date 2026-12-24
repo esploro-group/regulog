@@ -28,7 +28,8 @@ except ImportError:
 
 _INSTALL_HINT = (
     "Microsoft Agent Framework requires Python 3.11+ and the agent-framework extra. "
-    "Run uv sync --package regulog-integrations --extra agent-framework."
+    "From the regulog checkout root, run: "
+    "uv sync --frozen --package regulog-integrations --extra agent-framework"
 )
 
 _Describe = Callable[[str, dict[str, Any]], str]

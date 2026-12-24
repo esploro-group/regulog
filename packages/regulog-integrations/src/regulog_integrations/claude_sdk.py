@@ -9,7 +9,7 @@ Two pieces, both built on the SDK's own APIs:
   runs it verifies the call with regulog and denies it, citing the rule and
   the proof ID, unless the verdict is ``released``. Errors deny (fail closed).
 
-Optional dependency: ``pip install regulog-integrations[claude]`` (Python 3.10+).
+From the regulog checkout root: ``uv sync --frozen --package regulog-integrations --extra claude`` (Python 3.10+).
 The plain async callables from :meth:`RegulogMcpServer.get_tools` work without
 the SDK.
 """
@@ -18,7 +18,7 @@ import json
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from regulog_core import ComplianceVerifier
-from regulog_search import ZVectorSearchTool
+from regulog_integrations._search import SearchTool, default_search_tool
 
 from regulog_integrations.base import ComplianceGate, format_verdict, verify_payload
 
@@ -35,7 +35,8 @@ except ImportError:
     RegulogAgentOptions = None
 
 _INSTALL_HINT = (
-    "claude-agent-sdk is not installed. Install it with: pip install regulog-integrations[claude]"
+    "claude-agent-sdk is not installed. From the regulog checkout root, run: "
+    "uv sync --frozen --package regulog-integrations --extra claude"
 )
 
 _PROFILE_SCHEMA = {
@@ -81,14 +82,14 @@ class RegulogMcpServer:
 
     def __init__(
         self,
-        search_tool: Optional[ZVectorSearchTool] = None,
+        search_tool: Optional[SearchTool] = None,
         verifier: Optional[ComplianceVerifier] = None,
         regulations: Optional[List[Any]] = None,
         client_profile: Optional[Mapping[str, Any]] = None,
         name: str = "regulog",
     ):
         self.name = name
-        self.search_tool = search_tool or ZVectorSearchTool()
+        self.search_tool = search_tool or default_search_tool("claude")
         # Without regulations a verifier has nothing to check, so the default
         # one retrieves from the same search tool (and fails closed on a miss).
         self.verifier = verifier or ComplianceVerifier(search_tool=self.search_tool)

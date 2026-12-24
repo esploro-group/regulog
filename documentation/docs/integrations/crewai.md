@@ -8,9 +8,22 @@ Tested with `crewai` 1.9.0 (locked) and 1.15.52 (newest): a real `Crew.kickoff()
 
 ## Install
 
+From a regulog source checkout with [uv](https://docs.astral.sh/uv/) installed,
+run this at the repository root (regulog is not on PyPI):
+
 ```bash
-pip install "regulog-integrations[crewai]"
+uv sync --frozen --package regulog-integrations --extra crewai
 ```
+
+Run scripts with `uv run --no-sync python your_script.py`. Gates and verification
+with supplied rules do not need retrieval. For the retrieval examples below, use:
+
+```bash
+uv sync --frozen --package regulog-integrations --extra crewai --extra search
+```
+
+The `search` extra installs `regulog-search` and its ML dependencies. A custom
+`search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
 Source: [`regulog_integrations/crewai.py`](https://github.com/esploro-group/regulog/blob/main/packages/regulog-integrations/src/regulog_integrations/crewai.py).
 
@@ -126,7 +139,7 @@ For tests, pass a `crewai.BaseLLM` subclass that returns fixed turns as `llm=`; 
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ImportError: CrewAI is not installed` | Extra not installed. | `pip install "regulog-integrations[crewai]"` |
+| `ImportError: CrewAI is not installed` | Extra not installed. | `uv sync --frozen --package regulog-integrations --extra crewai` |
 | Constructing an agent asks for `OPENAI_API_KEY` | CrewAI resolves its default LLM when an agent is built without `llm=`. | Pass `llm=`. |
 | The crew answers without calling `regulog_compliance` | The model ignored the tool. | Guard the action itself with `ComplianceGate`. |
 

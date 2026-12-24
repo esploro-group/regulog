@@ -8,9 +8,22 @@ Tested with `langchain` 1.2.7 / `langchain-core` 1.2.7 (locked) and 1.7.0 / 1.9.
 
 ## Install
 
+From a regulog source checkout with [uv](https://docs.astral.sh/uv/) installed,
+run this at the repository root (regulog is not on PyPI):
+
 ```bash
-pip install "regulog-integrations[langchain]"
+uv sync --frozen --package regulog-integrations --extra langchain
 ```
+
+Run scripts with `uv run --no-sync python your_script.py`. Gates and verification
+with supplied rules do not need retrieval. For the retrieval examples below, use:
+
+```bash
+uv sync --frozen --package regulog-integrations --extra langchain --extra search
+```
+
+The `search` extra installs `regulog-search` and its ML dependencies. A custom
+`search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
 Source: [`regulog_integrations/langchain.py`](https://github.com/esploro-group/regulog/blob/main/packages/regulog-integrations/src/regulog_integrations/langchain.py).
 
@@ -137,7 +150,7 @@ print(out["response"])
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ImportError: LangChain is not installed` | Extra not installed. | `pip install "regulog-integrations[langchain]"` |
+| `ImportError: LangChain is not installed` | Extra not installed. | `uv sync --frozen --package regulog-integrations --extra langchain` |
 | Every verdict is `escalated` | No rules reached the verifier. | Pass `regulations=` or a verifier with a loaded search tool. |
 | The agent never calls the tool | The model ignored it. | Guard the action itself with `ComplianceGate`: then the action cannot run unchecked, whatever the model does. |
 

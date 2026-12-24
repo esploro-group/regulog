@@ -1,13 +1,13 @@
 """LangGraph integration for regulog.
 
 Provides pre-built graph nodes and a complete compliance workflow.
-Optional dependency: `pip install regulog-integrations[langgraph]`
+From the regulog checkout root: `uv sync --frozen --package regulog-integrations --extra langgraph`
 """
 
 from typing import Dict, Any, List, Optional, TypedDict
 
 from regulog_core import ComplianceVerifier
-from regulog_search import ZVectorSearchTool
+from regulog_integrations._search import SearchTool, default_search_tool
 
 from regulog_integrations.base import error_payload, verify_payload
 
@@ -38,13 +38,16 @@ class ComplianceGraphBuilder:
 
     def __init__(
         self,
-        search_tool: Optional[ZVectorSearchTool] = None,
+        search_tool: Optional[SearchTool] = None,
         verifier: Optional[ComplianceVerifier] = None,
         top_k: int = 5,
     ):
         if not LANGGRAPH_AVAILABLE:
-            raise ImportError("LangGraph is not installed. Install it with: pip install regulog-integrations[langgraph]")
-        self.search_tool = search_tool or ZVectorSearchTool()
+            raise ImportError(
+                "LangGraph is not installed. From the regulog checkout root, run: "
+                "uv sync --frozen --package regulog-integrations --extra langgraph"
+            )
+        self.search_tool = search_tool or default_search_tool("langgraph")
         self.verifier = verifier or ComplianceVerifier()
         self.top_k = top_k
 
@@ -132,7 +135,7 @@ class ComplianceGraphBuilder:
 
 
 def build_compliance_graph(
-    search_tool: Optional[ZVectorSearchTool] = None,
+    search_tool: Optional[SearchTool] = None,
     verifier: Optional[ComplianceVerifier] = None,
     top_k: int = 5,
 ) -> Any:

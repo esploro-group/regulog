@@ -8,9 +8,22 @@ Tested with `pydantic-ai-slim` 2.83.0 (locked and newest): a real `Agent` driven
 
 ## Install
 
+From a regulog source checkout with [uv](https://docs.astral.sh/uv/) installed,
+run this at the repository root (regulog is not on PyPI):
+
 ```bash
-pip install "regulog-integrations[pydantic-ai]"
+uv sync --frozen --package regulog-integrations --extra pydantic-ai
 ```
+
+Run scripts with `uv run --no-sync python your_script.py`. Gates and verification
+with supplied rules do not need retrieval. For the retrieval examples below, use:
+
+```bash
+uv sync --frozen --package regulog-integrations --extra pydantic-ai --extra search
+```
+
+The `search` extra installs `regulog-search` and its ML dependencies. A custom
+`search_tool` can be supplied without it. See [installation options](../getting-started/installation.md).
 
 The extra installs the PydanticAI core (`pydantic-ai-slim`). Add `pydantic-ai` (or a
 provider extra such as `pydantic-ai-slim[openai]`) if you want a model provider SDK.
@@ -212,7 +225,7 @@ print(typed_order_tool(Order(product="Bitcoin", amount=50000)))
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `ImportError: PydanticAI is not installed` | Extra not installed. | `pip install "regulog-integrations[pydantic-ai]"` |
+| `ImportError: PydanticAI is not installed` | Extra not installed. | `uv sync --frozen --package regulog-integrations --extra pydantic-ai` |
 | Every verdict is `escalated` | No rules reached the verifier. | Pass `regulations=` or a verifier with a loaded search tool. |
 | The run raises `UnexpectedModelBehavior` | The output guard blocked the output on every attempt. | That is fail-closed; give the model the verdict and retry with a compliant recommendation. |
 | The agent never calls the tool | The model ignored it. | Guard the action itself with `ComplianceGate`: then the action cannot run unchecked, whatever the model does. |

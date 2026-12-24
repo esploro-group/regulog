@@ -1,8 +1,8 @@
 name: Integrations
 
 # Runs each framework adapter's end-to-end tests with only that framework's
-# extra installed: once with the versions in uv.lock, and once resolved fresh
-# (no lockfile) as a user would install it, which picks up the newest
+# extra and the search extra installed: once with the versions in uv.lock,
+# and once resolved fresh (no lockfile), which picks up the newest
 # framework release. A framework release that breaks an adapter shows up
 # here, on every push and weekly.
 
@@ -22,6 +22,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lightweight:
+    name: PydanticAI without retrieval · ${{ matrix.install }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        install: [workspace, local-directories]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install from the workspace lockfile
+        if: matrix.install == 'workspace'
+        run: uv sync --frozen --package regulog-integrations --extra pydantic-ai
+      - name: Install both local packages in a fresh environment
+        if: matrix.install == 'local-directories'
+        run: |
+          uv venv
+          uv pip install -e packages/regulog-core -e "packages/regulog-integrations[pydantic-ai]"
+      - name: Verify installed dependencies before adding test tools
+        run: |
+          .venv/bin/python - <<'PY'
+          from importlib.metadata import distributions
+          names = {d.metadata["Name"].lower().replace("_", "-") for d in distributions()}
+          assert {"regulog-core", "regulog-integrations", "pydantic-ai-slim"} <= names
+          unwanted = names & {"regulog-search", "torch", "transformers", "spacy", "sentence-transformers"}
+          assert not unwanted, f"Unexpected retrieval dependencies: {sorted(unwanted)}"
+          from regulog_integrations.pydantic_ai import RegulogComplianceTool, RegulogOutputGuard
+          assert RegulogComplianceTool().as_tool().name == "regulog_compliance"
+          RegulogOutputGuard()
+          PY
+      - name: Test gates, optional dependencies and package metadata
+        run: |
+          uv pip install pytest pytest-asyncio
+          .venv/bin/python -m pytest packages/regulog-integrations/tests/test_gate.py \
+            packages/regulog-integrations/tests/test_optional_dependencies.py \
+            packages/regulog-integrations/tests/test_install_metadata.py
+
   adapter:
     name: ${{ matrix.framework }} · ${{ matrix.resolution }} · py${{ matrix.python }}
     runs-on: ubuntu-latest
@@ -53,14 +92,14 @@ jobs:
         if: matrix.resolution == 'locked'
         run: >
           uv sync --locked --package regulog-integrations
-          --extra ${{ matrix.framework }} --extra dev
+          --extra ${{ matrix.framework }} --extra search --extra dev
       - name: Install regulog-integrations[${{ matrix.framework }}] (newest release, no lockfile)
         if: matrix.resolution == 'latest'
         # As a user would: resolve the extra fresh instead of from uv.lock.
         run: |
           uv venv --python ${{ matrix.python }}
           uv pip install -e packages/regulog-core -e packages/regulog-search \
-            -e "packages/regulog-integrations[${{ matrix.framework }}]" pytest pytest-asyncio
+            -e "packages/regulog-integrations[${{ matrix.framework }},search]" pytest pytest-asyncio
       - name: Framework versions under test
         run: |
           pkgs="${{ matrix.packages }}"
@@ -69,6 +108,8 @@ jobs:
         run: >
           .venv/bin/python -m pytest -rs
           packages/regulog-integrations/tests/test_gate.py
+          packages/regulog-integrations/tests/test_optional_dependencies.py
+          packages/regulog-integrations/tests/test_install_metadata.py
           packages/regulog-integrations/tests/test_e2e_${{ matrix.test_module || matrix.framework }}.py
           packages/regulog-integrations/tests/test_docs.py
           -p no:cacheprovider

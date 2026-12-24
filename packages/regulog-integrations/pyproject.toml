@@ -38,12 +38,14 @@ classifiers = [
 
 dependencies = [
     "regulog-core",
-    "regulog-search",
     "pydantic>=2.5.0",
     "structlog>=23.2.0",
 ]
 
 [project.optional-dependencies]
+search = [
+    "regulog-search",
+]
 langchain = [
     "langchain>=0.1.0",
     "langchain-community>=0.0.20",

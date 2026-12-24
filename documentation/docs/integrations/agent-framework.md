@@ -10,7 +10,7 @@ Install the optional extra from a checkout with Python 3.11 or newer.
 It pins `agent-framework-core` to 1.29.0.
 
 ```bash
-uv sync --package regulog-integrations --extra agent-framework
+uv sync --frozen --package regulog-integrations --extra agent-framework
 ```
 
 ## Check a tool call offline
