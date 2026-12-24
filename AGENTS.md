@@ -169,6 +169,11 @@ Adapters live in `regulog_integrations` (`langchain`, `langgraph`, `crewai`,
 `packages/regulog-integrations/README.md` and the docs' integrations pages for the
 support status of each framework.
 
+Adapter result dicts also preserve backend evidence from `extensions()` under
+the backend's own key, without replacing standard fields. Carveout results include
+`carveout.decision_id`, `carveout.pack_digest` and `carveout.facts` even when
+released. The built-in verifier's adapter payload and short verdict text are unchanged.
+
 ## Contributing
 
 ### Layout

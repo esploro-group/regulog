@@ -99,6 +99,24 @@ Act only when `compliant` is `true`. `verdict` is `released`, `blocked` or `esca
 
 ---
 
+## Backend evidence extensions
+
+A backend result can expose `extensions()` returning a mapping of backend names
+to JSON-serializable evidence blocks. The shared `result_payload` appends these
+blocks under their own keys after the standard fields. An extension cannot
+replace a standard field such as `compliant`, `verdict` or `proof_id`. The built-in
+verifier has no extensions, so its payload and field order are unchanged.
+
+For `CarveoutVerifier`, adapter result dicts also include `carveout`, even when
+the verdict is `released`. Its `decision_id` identifies the decision,
+`pack_digest` identifies the pack, and `facts` records the supplied, extracted,
+conflicting and unknown facts (with summary counts). `findings` holds the cited
+provisions. Read this block from the tool result, the LangGraph state's
+`compliance_result`, or `ComplianceGate.decisions`; the short human-readable
+verdict text is unchanged. Carveout packs are drafts with no legal review.
+
+---
+
 ## What no adapter does
 
 - Call an LLM during verification: the verification path is deterministic.

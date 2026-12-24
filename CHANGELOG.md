@@ -9,6 +9,9 @@ has been published to PyPI or crates.io yet.
 
 ## [Unreleased]
 
+### Fixed
+- Framework adapter result dicts preserve backend evidence extensions, including carveout decision IDs and fact provenance for released verdicts, without changing built-in verifier payloads (#59).
+
 ### Added
 - CrewAI: `RegulogToolCallHook`, a before-tool-call hook that blocks any tool call regulog does not release, failing closed on errors (#83).
 - PydanticAI adapter (#33): `regulog_integrations.pydantic_ai` exposes the verifier and regulation retriever as typed `Tool`s, adds `RegulogOutputGuard` as an output validator that fails closed when the agent's final output is not released, and works with `ComplianceGate`-guarded typed action tools. New `pydantic-ai` extra, offline finance example (`examples/finance/pydantic_ai_adviser.py`) and integrations docs page.

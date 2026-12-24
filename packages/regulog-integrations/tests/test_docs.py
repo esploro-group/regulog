@@ -99,7 +99,8 @@ def test_doc_snippets_run(doc, monkeypatch, capsys):
 
 
 def test_every_integration_page_is_covered():
-    pages = {str(p.relative_to(ROOT)) for p in (ROOT / "documentation/docs/integrations").glob("*.md")}
+    pages = {p.relative_to(ROOT).as_posix()
+             for p in (ROOT / "documentation/docs/integrations").glob("*.md")}
     assert pages <= set(DOCS)
 
 

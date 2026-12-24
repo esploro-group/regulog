@@ -99,7 +99,7 @@ def test_decision_id_is_the_same_through_python_cli_and_server(tmp_path):
     from regulog_server.app import create_app
     from regulog_server.settings import ServerSettings
 
-    app = create_app(ServerSettings(proof_store=f"fs://{tmp_path}/server-proofs",
+    app = create_app(ServerSettings(proof_store=str(tmp_path / "server-proofs"),
                                     persist_proofs=True, log_format="text"))
     with TestClient(app) as client:
         r = client.post("/v1/verify", json={

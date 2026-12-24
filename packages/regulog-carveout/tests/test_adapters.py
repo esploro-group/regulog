@@ -93,8 +93,68 @@ def test_gate(kind, make):
     check_outcome(kind, out, outbox)
     payload = gate.decisions[-1]
     assert payload["verdict"] == kind
+    assert payload["carveout"]["decision_id"]
+    assert payload["carveout"]["facts"]["counts"]["declared"] > 0
     if kind == "blocked":
         assert payload["violations"][0]["provisions"][0]["provision_id"] == HERO_PROVISION
+
+
+@pytest.mark.parametrize("framework", ["langgraph", "langchain", "crewai", "autogen", "claude"])
+@pytest.mark.asyncio
+async def test_released_verdict_preserves_backend_evidence(framework):
+    """Issue #59: even a release exposes decision identity and fact provenance."""
+    class NoSearch:
+        async def search(self, query, top_k=5, domain=None):
+            return []
+
+    verifier = released_verifier()
+    if framework == "langgraph":
+        pytest.importorskip("langgraph")
+        from regulog_integrations.langgraph import build_compliance_graph
+
+        state = await build_compliance_graph(search_tool=NoSearch(), verifier=verifier).ainvoke({
+            "user_input": HERO_TEXT, "client_profile": HERO_PROFILE,
+            "regulations": [], "compliance_result": {}, "response": "",
+        })
+        payload = state["compliance_result"]
+    elif framework == "langchain":
+        pytest.importorskip("langchain")
+        from regulog_integrations.langchain import RegulogComplianceTool
+
+        tool = RegulogComplianceTool(verifier=verifier, client_profile=HERO_PROFILE)
+        payload = await tool.ainvoke({"scenario": HERO_TEXT})
+    elif framework == "crewai":
+        pytest.importorskip("crewai")
+        from regulog_integrations.crewai import RegulogComplianceCrewTool
+
+        tool = RegulogComplianceCrewTool(verifier=verifier, client_profile=HERO_PROFILE)
+        payload = tool.run(scenario=HERO_TEXT)
+    elif framework == "autogen":
+        pytest.importorskip("autogen_agentchat")
+        from autogen_core import CancellationToken
+        from regulog_integrations.autogen import compliance_tools
+
+        tool = compliance_tools(search_tool=NoSearch(), verifier=verifier,
+                                client_profile=HERO_PROFILE)[1]
+        payload = await tool.run_json({"scenario": HERO_TEXT}, CancellationToken())
+    else:
+        pytest.importorskip("claude_agent_sdk")
+        from regulog_integrations.claude_sdk import RegulogMcpServer
+
+        server = RegulogMcpServer(search_tool=NoSearch(), verifier=verifier,
+                                  client_profile=HERO_PROFILE)
+        tool = next(t for t in server.sdk_tools() if t.name == "compliance_verify")
+        response = await tool.handler({"scenario": HERO_TEXT})
+        payload = json.loads(response["content"][0]["text"])
+
+    assert payload["compliant"] is True
+    assert payload["verdict"] == "released"
+    evidence = payload["carveout"]
+    assert evidence["decision_id"] == evidence["decision"]["decision_id"]
+    assert evidence["pack_digest"]
+    assert evidence["facts"]["counts"]["supplied"] == len(COMPLIANT)
+    assert evidence["facts"]["counts"]["extracted"] == 0
+    assert evidence["facts"]["counts"]["unknown"] >= 0
 
 
 # -- LangGraph ------------------------------------------------------------------------

@@ -5,6 +5,7 @@ All notable changes to `regulog-carveout` are recorded here. Format: [Keep a Cha
 ## [Unreleased]
 
 ### Fixed
+- Expose carveout decision IDs, pack digests and fact provenance to every framework adapter, including released verdicts, through `CarveoutComplianceResult.extensions()` (#59).
 - The optional LLM fact extractor rejects refused, empty, malformed and failed model replies, records the reason, and contributes no facts from them (#98).
 
 ### Added

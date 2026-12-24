@@ -35,8 +35,12 @@ def result_payload(result: Any) -> Dict[str, Any]:
 
     ``compliant`` is ``False`` for both ``blocked`` and ``escalated``
     verdicts: an agent must not act unless ``compliant`` is ``True``.
+
+    Backends may expose ``extensions()`` returning a mapping of namespaced,
+    JSON-serializable evidence blocks. These follow the standard fields and
+    cannot replace them. Results without extensions keep the same payload.
     """
-    return {
+    payload: Dict[str, Any] = {
         "compliant": result.compliant,
         "verdict": getattr(result, "verdict", ""),
         "violations": result.violations,
@@ -50,6 +54,14 @@ def result_payload(result: Any) -> Dict[str, Any]:
         "proof_id": result.proof_id,
         "profile_defaults": list(getattr(result, "profile_defaults", None) or []),
     }
+    extensions = getattr(result, "extensions", None)
+    if callable(extensions):
+        extra = extensions()
+        if isinstance(extra, Mapping):
+            for key, value in extra.items():
+                if key not in payload:
+                    payload[key] = value
+    return payload
 
 
 def error_payload(reason: str) -> Dict[str, Any]:
@@ -104,9 +116,9 @@ async def verify_payload(
         result = await verifier.verify(
             scenario=scenario, client_profile=profile, regulations=regulations,
         )
+        return result_payload(result)
     except Exception as exc:  # fail closed on any verifier error
         return error_payload(f"verification failed: {type(exc).__name__}: {exc}")
-    return result_payload(result)
 
 
 def format_verdict(payload: Mapping[str, Any]) -> str:

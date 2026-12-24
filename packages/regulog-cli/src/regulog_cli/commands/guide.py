@@ -132,6 +132,10 @@ NOTES = [
     "provisions). carveout's default counts only approved rules, so today's draft packs "
     "escalate; --no-require-approved shows what the draft rules say. not_applicable is "
     "escalated, never released. regulog replay re-runs carveout and checks the decision_id.",
+    "Adapter result dicts preserve backend evidence from extensions() under the backend's "
+    "own key, after the standard fields (which extensions cannot replace). Carveout results "
+    "include carveout.decision_id, pack_digest and facts even when released. The built-in "
+    "verifier's adapter payload is unchanged; short verdict text is unchanged.",
     "HTTP: POST /v1/verify {scenario, client_profile, rules | rules_pack} returns the same "
     "verdict fields; a request with no rules is a 422.",
 ]

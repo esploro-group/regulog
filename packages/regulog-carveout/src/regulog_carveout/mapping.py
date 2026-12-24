@@ -43,6 +43,10 @@ class CarveoutComplianceResult(ComplianceResult):
 
     carveout: Dict[str, Any] = field(default_factory=dict)
 
+    def extensions(self) -> Dict[str, Any]:
+        """Backend evidence for framework adapters, including released decisions."""
+        return {"carveout": self.carveout}
+
 
 def provision(pack: Any, cite: Any, *, rule: Optional[str] = None, kind: Optional[str] = None,
               via: Optional[str] = None) -> Dict[str, Any]:

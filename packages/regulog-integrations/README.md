@@ -48,6 +48,12 @@ explicitly; see the [installation guide](../../documentation/docs/getting-starte
 
 ## Compatibility
 
+Adapter result dicts also preserve backend evidence from `extensions()` under
+the backend's own key, without replacing standard verdict fields. Carveout results
+include `carveout.decision_id`, `carveout.pack_digest` and `carveout.facts` even
+when released. The built-in verifier's payload and field order are unchanged.
+See [backend evidence extensions](../../documentation/docs/integrations/index.md#backend-evidence-extensions).
+
 Every adapter is tested end to end against the real framework package, with no API key: the
 framework's own agent loop, tool dispatch and argument validation run, and the model is the
 framework's own offline or scripted one. Each test shows that a non-compliant action is
