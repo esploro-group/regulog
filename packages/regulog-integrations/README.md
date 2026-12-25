@@ -21,6 +21,7 @@ uv sync --frozen --package regulog-integrations --extra autogen
 uv sync --frozen --package regulog-integrations --extra claude
 uv sync --frozen --package regulog-integrations --extra pydantic-ai
 uv sync --frozen --package regulog-integrations --extra agent-framework
+uv sync --frozen --package regulog-integrations --extra openbb
 uv sync --frozen --package regulog-integrations --extra all
 ```
 
@@ -233,6 +234,20 @@ print((await pydantic_check(
 ))["verdict"])
 print(pydantic_check.as_tool().name)
 ```
+
+### OpenBB
+
+The `openbb` extra registers the `regulog` entry point under
+`openbb_obbject_extension` (`regulog_integrations.openbb:ext`). OpenBB requires
+`allow_on_command_output: true` in `system_settings.json` (or
+`OPENBB_ALLOW_ON_COMMAND_OUTPUT=true`) to execute command output hooks. Set
+`REGULOG_OPENBB_PROOF_DIR` to choose where proof record JSON files are written
+(defaults to `regulog-openbb-proofs`).
+
+Each OpenBB command writes a separate proof record JSON file containing the
+route, parameters, provider, timestamp, and a SHA-256 digest of the
+canonicalized results (`canonical-json-sorted-keys-utf8`). Raw result rows are
+never stored, and records are **not** hash-chained.
 
 ## What's in scope vs out of scope
 

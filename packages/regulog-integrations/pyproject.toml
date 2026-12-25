@@ -69,6 +69,9 @@ claude = [
 agent-framework = [
     "agent-framework-core==1.29.0; python_version >= '3.11'",
 ]
+openbb = [
+    "openbb-core>=1.0.0",
+]
 all = [
     "agent-framework-core==1.29.0; python_version >= '3.11'",
     "langchain>=0.1.0",
@@ -86,6 +89,9 @@ dev = [
     "pytest-cov>=4.1.0",
     "mypy>=1.7.0",
 ]
+
+[project.entry-points."openbb_obbject_extension"]
+regulog = "regulog_integrations.openbb:ext"
 
 [project.urls]
 Homepage = "https://github.com/esploro-group/regulog"
