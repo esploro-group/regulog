@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
 from regulog_core.provenance import read_proof
 from regulog_integrations import openbb
 
@@ -130,11 +132,14 @@ def test_supports_model_dump_metadata_and_results(tmp_path: Path):
     assert record["inputs"]["results_sha256"] == openbb.hash_results([{"series_id": "DGS10", "value": 4.25}])
 
 
-def test_extension_registration_and_hook_with_stub(tmp_path: Path, monkeypatch):
-    recorded_hooks: list = []
-
+def _install_fake_openbb(monkeypatch, recorded_hooks: list) -> None:
     class FakeExtension:
         def __init__(self, *, name: str, on_command_output: bool = False, immutable: bool = True):
+            if on_command_output and os.environ.get("OPENBB_ALLOW_ON_COMMAND_OUTPUT", "").lower() not in (
+                "1",
+                "true",
+            ):
+                raise RuntimeError("allow_on_command_output is not enabled")
             self.name = name
             self.on_command_output = on_command_output
             self.immutable = immutable
@@ -153,15 +158,50 @@ def test_extension_registration_and_hook_with_stub(tmp_path: Path, monkeypatch):
     monkeypatch.setitem(sys.modules, "openbb_core.app", fake_app)
     monkeypatch.setitem(sys.modules, "openbb_core.app.model", fake_model)
     monkeypatch.setitem(sys.modules, "openbb_core.app.model.extension", fake_extension)
+
+
+def test_imports_do_not_activate_extension_with_default_openbb_settings(monkeypatch):
+    recorded_hooks: list = []
+    _install_fake_openbb(monkeypatch, recorded_hooks)
+    monkeypatch.delenv("OPENBB_ALLOW_ON_COMMAND_OUTPUT", raising=False)
+
+    try:
+        import regulog_integrations
+
+        importlib.reload(regulog_integrations)
+        mod = importlib.reload(openbb)
+        assert "openbb" not in regulog_integrations.__all__
+        assert mod.OPENBB_AVAILABLE is True
+        assert recorded_hooks == []
+
+        with pytest.raises(RuntimeError, match="allow_on_command_output"):
+            mod.create_extension()
+    finally:
+        for name in (
+            "openbb_core.app.model.extension",
+            "openbb_core.app.model",
+            "openbb_core.app",
+            "openbb_core",
+        ):
+            sys.modules.pop(name, None)
+        importlib.reload(openbb)
+
+
+def test_create_extension_opt_in_isolated_config(tmp_path: Path, monkeypatch):
+    recorded_hooks: list = []
+    _install_fake_openbb(monkeypatch, recorded_hooks)
+    monkeypatch.setenv("OPENBB_ALLOW_ON_COMMAND_OUTPUT", "true")
     monkeypatch.setenv(openbb.PROOF_DIR_ENV, str(tmp_path))
 
     try:
         mod = importlib.reload(openbb)
         assert mod.OPENBB_AVAILABLE is True
-        assert mod.ext is not None
-        assert mod.ext.name == "regulog"
-        assert mod.ext.on_command_output is True
-        assert mod.ext.immutable is True
+        assert recorded_hooks == []
+
+        ext = mod.create_extension()
+        assert ext.name == "regulog"
+        assert ext.on_command_output is True
+        assert ext.immutable is True
         assert len(recorded_hooks) == 1
 
         obj = _stub_obbject(results=[{"symbol": "MSFT", "price": 410.0}])
@@ -183,7 +223,14 @@ def test_extension_registration_and_hook_with_stub(tmp_path: Path, monkeypatch):
         importlib.reload(openbb)
 
 
-def test_pyproject_registers_openbb_entry_point():
+def test_create_extension_requires_openbb_extra(monkeypatch):
+    monkeypatch.setattr(openbb, "OPENBB_AVAILABLE", False)
+    monkeypatch.setattr(openbb, "Extension", None)
+    with pytest.raises(ImportError, match="uv sync --frozen --package regulog-integrations --extra openbb"):
+        openbb.create_extension()
+
+
+def test_pyproject_keeps_openbb_extension_out_of_default_install():
     try:
         import tomllib
     except ImportError:
@@ -191,6 +238,6 @@ def test_pyproject_registers_openbb_entry_point():
 
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    entry_points = data["project"]["entry-points"]["openbb_obbject_extension"]
-    assert entry_points["regulog"] == "regulog_integrations.openbb:ext"
+    entry_points = data["project"].get("entry-points", {})
+    assert "openbb_obbject_extension" not in entry_points
     assert "openbb" in data["project"]["optional-dependencies"]

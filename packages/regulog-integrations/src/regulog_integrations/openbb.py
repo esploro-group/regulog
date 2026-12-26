@@ -1,10 +1,13 @@
 """OpenBB OBBject extension that writes a regulog proof record per command output.
 
-Registering this extension via the ``openbb_obbject_extension`` entry point lets
-OpenBB invoke it automatically after every command executes.
+This extension is intentionally **not** registered as an
+``openbb_obbject_extension`` entry point in the default ``regulog-integrations``
+install, and importing this module never constructs an OpenBB ``Extension``
+instance. That avoids triggering OpenBB's ``allow_on_command_output`` error in
+environments where ``openbb-core`` is installed with default settings.
 
-Setup
------
+Setup (explicit opt-in)
+-----------------------
 1. Install the optional extra from the regulog checkout root::
 
        uv sync --frozen --package regulog-integrations --extra openbb
@@ -16,7 +19,14 @@ Setup
          "allow_on_command_output": true
        }
 
-3. Optionally set ``REGULOG_OPENBB_PROOF_DIR`` to choose where proof record JSON
+3. Call :func:`create_extension` to instantiate and attach the ``regulog``
+   OBBject extension explicitly::
+
+       from regulog_integrations.openbb import create_extension
+
+       ext = create_extension()
+
+4. Optionally set ``REGULOG_OPENBB_PROOF_DIR`` to choose where proof record JSON
    files are written (defaults to ``regulog-openbb-proofs`` in the current
    working directory).
 
@@ -185,15 +195,24 @@ def record_command_output(
     return write_proof(record, resolve_proof_dir(proof_dir))
 
 
-if OPENBB_AVAILABLE:
-    ext = Extension(name="regulog", on_command_output=True, immutable=True)
+def create_extension(proof_dir: Path | str | None = None) -> Any:
+    """Create and return the opt-in OpenBB OBBject extension.
 
-    @ext.obbject_accessor
+    Raises :class:`ImportError` with an install hint when ``openbb-core`` is
+    not installed. OpenBB itself enforces ``allow_on_command_output`` when
+    constructing the ``Extension`` instance.
+    """
+    if not OPENBB_AVAILABLE or Extension is None:
+        raise ImportError(_INSTALL_HINT)
+
+    extension = Extension(name="regulog", on_command_output=True, immutable=True)
+
+    @extension.obbject_accessor
     def regulog(obbject: Any) -> None:
         """OpenBB post-execution hook writing a proof record for each command."""
-        record_command_output(obbject)
-else:
-    ext = None
+        record_command_output(obbject, proof_dir=proof_dir)
+
+    return extension
 
 
 __all__ = [
@@ -204,7 +223,7 @@ __all__ = [
     "PROOF_DIR_ENV",
     "build_command_proof_record",
     "canonical_results_json",
-    "ext",
+    "create_extension",
     "hash_results",
     "record_command_output",
     "resolve_proof_dir",

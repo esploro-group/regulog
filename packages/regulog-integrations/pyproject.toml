@@ -90,9 +90,6 @@ dev = [
     "mypy>=1.7.0",
 ]
 
-[project.entry-points."openbb_obbject_extension"]
-regulog = "regulog_integrations.openbb:ext"
-
 [project.urls]
 Homepage = "https://github.com/esploro-group/regulog"
 Documentation = "https://esploro-group.github.io/regulog/"

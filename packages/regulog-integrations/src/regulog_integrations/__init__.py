@@ -8,10 +8,11 @@ Provides adapters for major Python agent frameworks:
 - AutoGen (``regulog_integrations.autogen``)
 - PydanticAI (``regulog_integrations.pydantic_ai``)
 - Claude Agent SDK (``regulog_integrations.claude_sdk``)
-- OpenBB (``regulog_integrations.openbb``)
 
 Each submodule is imported lazily so missing optional dependencies do not
-break top-level imports of this package.
+break top-level imports of this package. The opt-in OpenBB command output
+extension lives in ``regulog_integrations.openbb`` and is not imported or
+registered by default.
 """
 
 __version__ = "0.3.0"
@@ -58,12 +59,6 @@ except ImportError:
 try:
     from regulog_integrations import claude_sdk as _claude_sdk  # noqa: F401
     __all__.append("claude_sdk")
-except ImportError:
-    pass
-
-try:
-    from regulog_integrations import openbb as _openbb  # noqa: F401
-    __all__.append("openbb")
 except ImportError:
     pass
 

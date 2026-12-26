@@ -237,10 +237,14 @@ print(pydantic_check.as_tool().name)
 
 ### OpenBB
 
-The `openbb` extra registers the `regulog` entry point under
-`openbb_obbject_extension` (`regulog_integrations.openbb:ext`). OpenBB requires
-`allow_on_command_output: true` in `system_settings.json` (or
-`OPENBB_ALLOW_ON_COMMAND_OUTPUT=true`) to execute command output hooks. Set
+The `openbb` extra is opt-in and does **not** register an
+`openbb_obbject_extension` entry point in the default `regulog-integrations`
+install, so importing `regulog_integrations` stays safe even when `openbb-core`
+is installed with default settings (`allow_on_command_output: false`).
+
+To opt in, enable `allow_on_command_output: true` in `system_settings.json` (or
+set `OPENBB_ALLOW_ON_COMMAND_OUTPUT=true`) and call
+`regulog_integrations.openbb.create_extension()`. Set
 `REGULOG_OPENBB_PROOF_DIR` to choose where proof record JSON files are written
 (defaults to `regulog-openbb-proofs`).
 
