@@ -134,7 +134,11 @@ async def test_approval_and_replay(book, gate, describe, e2e, tmp_path, approved
     assert book.placed == ([args] if approved and not blocked else [])
     if approved:
         assert len(gate.decisions) == 1
-        assert gate.decisions[0]["approval"] == {"approved": True, "request_id": request.id}
+        assert gate.decisions[0]["approval"] == {
+            "approved": True,
+            "request_id": request.id,
+            "call_id": "order-1",
+        }
         assert gate.decisions[0]["verdict"] == ("blocked" if blocked else "released")
     else:
         assert not gate.decisions
@@ -143,11 +147,15 @@ async def test_approval_and_replay(book, gate, describe, e2e, tmp_path, approved
     await agent.run([reply, af.Message("user", ["Continue."])], session=session)
     assert len(audit.records) == 1
     record = audit.records[0]
-    canonical = json.dumps(args, sort_keys=True, separators=(",", ":")).encode()
+    canonical = json.dumps(args, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
     assert record["inputs"] == {
         "tool": "place_order",
+        "call_id": "order-1",
         "request_id": request.id,
         "arguments_sha256": hashlib.sha256(canonical).hexdigest(),
+        "arguments_canonical_form": "json-sorted-compact-utf8",
     }
     assert record["verdict"] == {"kind": "tool_approval", "approved": approved}
     assert args["product"] not in json.dumps(record)
@@ -167,6 +175,37 @@ async def test_canonical_arguments_and_multiple_responses():
     call_next = AsyncMock()
     await audit.process(context, call_next)
     call_next.assert_awaited_once()
-    expected = hashlib.sha256('{"a":"£","z":2}'.encode()).hexdigest()
+    expected = hashlib.sha256('{"a":"£","z":2}'.encode("utf-8")).hexdigest()
     assert [r["inputs"]["arguments_sha256"] for r in audit.records] == [expected, expected]
+    assert [r["inputs"]["arguments_canonical_form"] for r in audit.records] == [
+        "json-sorted-compact-utf8",
+        "json-sorted-compact-utf8",
+    ]
     assert [r["inputs"]["request_id"] for r in audit.records] == ["a", "b"]
+    assert [r["inputs"]["call_id"] for r in audit.records] == ["a", "b"]
+
+
+async def test_absent_call_id_is_recorded_as_none(book, gate, describe, e2e):
+    audit = RegulogApprovalAudit()
+    call = af.Content.from_function_call(None, "place_order", arguments=e2e.RELEASE)
+    response = af.Content.from_function_approval_response(True, "req-no-call-id", call)
+    context = af.AgentContext(
+        agent=af.Agent(client=ScriptedClient({})), messages=[af.Message("user", [response])]
+    )
+    await audit.process(context, AsyncMock())
+    assert len(audit.records) == 1
+    assert audit.records[0]["inputs"]["call_id"] is None
+    assert audit.records[0]["inputs"]["request_id"] == "req-no-call-id"
+
+    guard = RegulogFunctionMiddleware(gate, describe)
+    fn_context = af.FunctionInvocationContext(
+        function=af.tool(book.place_order),
+        arguments=e2e.RELEASE,
+        metadata={"approval_response": response},
+    )
+    await guard.process(fn_context, AsyncMock())
+    assert gate.decisions[-1]["approval"] == {
+        "approved": True,
+        "request_id": "req-no-call-id",
+        "call_id": None,
+    }

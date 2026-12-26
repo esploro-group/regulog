@@ -5,6 +5,7 @@ All notable changes to `regulog-integrations` are recorded here. Format: [Keep a
 ## [Unreleased]
 
 ### Added
+- Microsoft Agent Framework adapter: approval records carry the function `call_id` (joinable to the framework's tool span) and name the canonical form behind `arguments_sha256` (#118).
 - CrewAI: `RegulogToolCallHook`, a before-tool-call hook that blocks any tool call regulog does not release, failing closed on errors (#83).
 - PydanticAI adapter: `RegulogComplianceTool` and `RegulogRegulationRetriever` as typed PydanticAI `Tool`s, `RegulogOutputGuard` as an output validator (raises `ModelRetry` unless regulog releases the output, and fails closed), and `compliance_tools()`. Guarded actions use `ComplianceGate.guard`, which keeps the function's typed schema. New `pydantic-ai` extra (Python 3.10+), offline end-to-end tests with `FunctionModel`, and a docs page. Fixes #33.
 - LangChain: `RegulogToolMiddleware`, an `AgentMiddleware` for `create_agent(middleware=[...])` that blocks any tool call regulog does not release (#84).
