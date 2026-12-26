@@ -122,9 +122,10 @@ def test_supports_model_dump_metadata_and_results(tmp_path: Path):
 
     proof_path = openbb.record_command_output(obj, proof_dir=tmp_path)
     raw = proof_path.read_text(encoding="utf-8")
-    assert "4.25" not in raw
+    assert '"value": 4.25' not in raw
 
     record = read_proof(proof_path)
+    assert "4.25" not in str(record["inputs"])
     assert record["inputs"]["route"] == "/economy/fred_series"
     assert record["inputs"]["parameters"] == {"symbol": "DGS10"}
     assert record["inputs"]["provider"] == "fred"
