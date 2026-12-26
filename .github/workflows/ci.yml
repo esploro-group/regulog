@@ -176,7 +176,32 @@ jobs:
           uv run python -c "
           from regulog_server.app import create_app
           app = create_app()
-          assert len(app.routes) >= 14
+          routes = set()
+          for r in app.routes:
+              if hasattr(r, 'methods') and r.methods:
+                  for m in r.methods:
+                      routes.add((m, r.path))
+              elif hasattr(r, 'effective_route_contexts'):
+                  # FastAPI >= 0.137 stores included routers as tree nodes rather
+                  # than flattening their routes onto app.routes.
+                  for ctx in r.effective_route_contexts():
+                      if getattr(ctx, 'methods', None):
+                          for m in ctx.methods:
+                              routes.add((m, ctx.path))
+          expected = {
+              ('POST', '/v1/verify'),
+              ('POST', '/v1/verify:batch'),
+              ('GET', '/v1/proofs/{proof_id}'),
+              ('POST', '/v1/proofs/{proof_id}/replay'),
+              ('GET', '/v1/rule-packs'),
+              ('GET', '/v1/rule-packs/{pack_id:path}'),
+              ('GET', '/v1/regimes'),
+              ('GET', '/v1/healthz'),
+              ('GET', '/v1/readyz'),
+              ('GET', '/v1/metrics'),
+          }
+          missing = expected - routes
+          assert not missing, f'missing routes: {missing}'
           print('OK')
           "
       - name: carveout launch scenario through LangGraph
