@@ -63,11 +63,16 @@ The middleware observes approval decisions without requesting them.
 - `audit.records` holds a proof per approval request ID, including rejections.
   Pass `proof_dir="proofs"` to the helper to also write one JSON file per
   decision. Replaying a request ID on the same audit instance adds no record.
-- Each proof contains the tool name, request ID, approval flag and SHA-256
-  digest of the UTF-8 argument JSON with sorted keys and compact separators.
-  The arguments themselves stay out of these proofs.
+- Each proof contains the tool name, `call_id` (from `response.function_call.call_id`,
+  or `null` when the framework provides none, so the record joins to the framework's
+  `execute_tool` trace span), `request_id`, approval flag, `arguments_sha256`, and
+  `arguments_canonical_form` (`"json-sorted-compact-utf8"`, meaning
+  `json.dumps(arguments, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`
+  encoded as UTF-8). The arguments themselves stay out of these proofs.
+- `request_id` plus `call_id` identify the decision, while the proof id identifies
+  one record of it; `evaluated_at` is when the record was created.
 - `gate.decisions` holds the scenario and policy result. An approved call
-  also carries the approval request ID there. Use a custom `describe`
+  also carries the approval `request_id` and `call_id` there. Use a custom `describe`
   to select which fields appear in the scenario. Otherwise the guard uses
   the string `scenario` argument or falls back to the tool name and JSON arguments.
   Keep profiles on the gate when callers must not choose them.

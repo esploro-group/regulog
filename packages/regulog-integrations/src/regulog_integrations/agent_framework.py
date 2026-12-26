@@ -84,9 +84,11 @@ class RegulogFunctionMiddleware(FunctionMiddleware):
         # human decision before yielding control to any other tool invocation.
         approval = context.metadata.get("approval_response")
         if approval is not None:
+            call_id = getattr(getattr(approval, "function_call", None), "call_id", None)
             self.gate.decisions[-1]["approval"] = {
                 "approved": approval.approved,
                 "request_id": approval.id,
+                "call_id": call_id if call_id else None,
             }
 
         if payload.get("compliant") is True and payload.get("verdict") == "released":
@@ -120,10 +122,13 @@ class RegulogApprovalAudit(AgentMiddleware):
                     separators=(",", ":"),
                     ensure_ascii=False,
                 )
+                call_id = getattr(call, "call_id", None)
                 record = make_proof_record(
                     inputs={
                         "tool": call.name,
+                        "call_id": call_id if call_id else None,
                         "arguments_sha256": hashlib.sha256(arguments.encode("utf-8")).hexdigest(),
+                        "arguments_canonical_form": "json-sorted-compact-utf8",
                         "request_id": response.id,
                     },
                     verdict={"kind": "tool_approval", "approved": response.approved},
