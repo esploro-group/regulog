@@ -28,6 +28,13 @@ def _route_set(app):
         if hasattr(r, "methods") and r.methods:
             for m in r.methods:
                 out.add((m, r.path))
+        elif hasattr(r, "effective_route_contexts"):
+            # FastAPI >= 0.137 stores included routers as tree nodes rather
+            # than flattening their routes onto app.routes.
+            for ctx in r.effective_route_contexts():
+                if getattr(ctx, "methods", None):
+                    for m in ctx.methods:
+                        out.add((m, ctx.path))
     return out
 
 
