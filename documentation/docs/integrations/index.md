@@ -10,7 +10,7 @@ ML dependencies. Add `--extra search` to the same command for the bundled
 retrieval tools and workflows, or supply your own `search_tool`.
 See [installation options](../getting-started/installation.md) for separate environments.
 
-regulog ships adapters for seven Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
+regulog ships adapters for eight Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
 
 | Framework | Install | Adapter doc |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ regulog ships adapters for seven Python agent frameworks. Pick the framework you
 | **AutoGen** | `uv sync --frozen --package regulog-integrations --extra autogen` (Python 3.10+) | [AutoGen →](autogen.md) |
 | **Claude Agent SDK** | `uv sync --frozen --package regulog-integrations --extra claude` (Python 3.10+) | [Claude Agent SDK →](claude-sdk.md) |
 | **PydanticAI** | `uv sync --frozen --package regulog-integrations --extra pydantic-ai` (Python 3.10+) | [PydanticAI →](pydantic-ai.md) |
+| **Google ADK** | `uv sync --frozen --package regulog-integrations --extra adk` (Python 3.11+) | [Google ADK →](adk.md) |
 
 To use regulog *from* a coding agent such as Claude Code or Codex (ask it to check a draft, rather than wiring regulog into your own agent), see [Coding agents](agent-harnesses.md).
 
@@ -41,8 +42,9 @@ Every adapter is tested end to end against the real framework package, with no A
 | AutoGen | `autogen-agentchat` 0.7.5, `autogen-ext` 0.7.5 (locked and newest) | `FunctionTool`s on an `AssistantAgent`; action guard (`ComplianceGate` + `FunctionTool`) | Yes: `AssistantAgent.run()` driven by `ReplayChatCompletionClient` | No: replayed function calls | Verified (ported from the 0.2 API, [#22](https://github.com/esploro-group/regulog/issues/22)) |
 | Claude Agent SDK | `claude-agent-sdk` 0.1.71 (locked); 0.2.195 (newest) | `PreToolUse` hook (`RegulogToolGuard`); in-process MCP server (`RegulogMcpServer`) | Partly: a real `ClaudeSDKClient` runs the hook and MCP server through the SDK's control protocol; a scripted transport plays the Claude Code CLI | No; the CLI applying the `deny` decision is not exercised either | Verified at the SDK boundary |
 | PydanticAI | `pydantic-ai-slim` 2.83.0 (locked and newest) | Typed `Tool`s (`RegulogComplianceTool`, `RegulogRegulationRetriever`); action guard (`ComplianceGate` + agent tool); output validator (`RegulogOutputGuard`) | Yes: `Agent.run()` driven by `FunctionModel` | No: scripted tool calls and outputs | Verified |
+| Google ADK | `google-adk` 2.17.1 (locked and newest) | Plugin `before_tool_callback` (`RegulogAdkPlugin`) | Yes: an `App` run by `InMemoryRunner` with a scripted `BaseLlm` | No: scripted tool calls | Verified |
 
-"Locked" is the version in `uv.lock` (Python 3.13); "newest" is the newest release on 2026-12-16, installed fresh with only that extra (Python 3.12). The CI workflow `integrations.yml` repeats both for each row on every push and weekly. Older versions inside each extra's range are not tested. PydanticAI was added on 2026-12-23 and tested against `pydantic-ai-slim` 2.83.0.
+"Locked" is the version in `uv.lock` (Python 3.13); "newest" is the newest release on 2026-12-16, installed fresh with only that extra (Python 3.12). The CI workflow `integrations.yml` repeats both for each row on every push and weekly. Older versions inside each extra's range are not tested. PydanticAI was added on 2026-12-23 and tested against `pydantic-ai-slim` 2.83.0; Google ADK was added on 2026-12-28 and tested against `google-adk` 2.17.1.
 
 What these tests cannot show: how a live model chooses tools and phrases a verdict. In every row the model's turns are scripted.
 
@@ -68,6 +70,7 @@ print(place_order("Bitcoin", 50000))  # not placed: BLOCKED, [COBS_22_2_1R], Pro
 ```
 
 In the Claude Agent SDK the same check runs as a `PreToolUse` hook (`RegulogToolGuard`), which denies the tool call before the CLI runs it.
+In Google ADK it runs as a plugin (`RegulogAdkPlugin`) on the app's `before_tool_callback`.
 In PydanticAI, `RegulogOutputGuard` is the same check as an output validator: a final
 recommendation the model returns without calling an action tool is still checked before
 the run ends.

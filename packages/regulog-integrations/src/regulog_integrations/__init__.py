@@ -8,6 +8,7 @@ Provides adapters for major Python agent frameworks:
 - AutoGen (``regulog_integrations.autogen``)
 - PydanticAI (``regulog_integrations.pydantic_ai``)
 - Claude Agent SDK (``regulog_integrations.claude_sdk``)
+- Google ADK (``regulog_integrations.adk``)
 
 Each submodule is imported lazily so missing optional dependencies do not
 break top-level imports of this package.
@@ -57,6 +58,15 @@ except ImportError:
 try:
     from regulog_integrations import claude_sdk as _claude_sdk  # noqa: F401
     __all__.append("claude_sdk")
+except ImportError:
+    pass
+
+try:
+    from regulog_integrations import adk as _adk
+    __all__.append("adk")
+    if _adk.ADK_AVAILABLE:
+        from regulog_integrations.adk import RegulogAdkPlugin  # noqa: F401
+        __all__.append("RegulogAdkPlugin")
 except ImportError:
     pass
 

@@ -34,8 +34,8 @@ Choose one framework extra. For example, to install PydanticAI:
 uv sync --frozen --package regulog-integrations --extra pydantic-ai
 ```
 
-Replace `pydantic-ai` with `langchain`, `langgraph`, `crewai`, `autogen`, `claude`
-or `agent-framework`, or use `all` for every framework. Repeat `--extra` to
+Replace `pydantic-ai` with `langchain`, `langgraph`, `crewai`, `autogen`, `claude`,
+`agent-framework` or `adk`, or use `all` for every framework. Repeat `--extra` to
 select several. The [adapter pages](../integrations/index.md) describe each API.
 
 The base adapter install needs `regulog-core`, Pydantic and structlog. The

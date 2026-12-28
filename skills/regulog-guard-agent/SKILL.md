@@ -12,7 +12,7 @@ description: Add a regulog compliance gate to an AI agent so it checks an action
 1. **Find the action.** Locate the tool or function that sends, pays, trades or recommends. Confirm with the user which one to guard; guard the action itself, not only the prompt.
 2. **Install regulog** from a source checkout (it is not on PyPI). At the checkout root, run
    `uv sync --frozen --package regulog-integrations --extra <framework>`
-   with `<framework>` one of `langchain`, `langgraph`, `crewai`, `autogen`, `claude`, `pydantic-ai` or `agent-framework`.
+   with `<framework>` one of `langchain`, `langgraph`, `crewai`, `autogen`, `claude`, `pydantic-ai`, `agent-framework` or `adk`.
    Run scripts with `uv run --no-sync python your_script.py`. Add `--extra search` only for bundled retrieval.
    For installation into a separate environment, supply both local package directories as described in
    `documentation/docs/getting-started/installation.md`. For carveout packs, follow `documentation/docs/carveout.md` (Python 3.10+).

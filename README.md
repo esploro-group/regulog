@@ -379,6 +379,7 @@ the order or sends the promotion, and it only runs when regulog releases the cal
 | CrewAI | `crewai` | `ComplianceCrew`, `RegulogComplianceCrewTool` | `crewai` 1.9.0; newest 1.15.52 | Tools; guarded `@tool` | Yes (`Crew.kickoff()` + scripted `BaseLLM`) | No | Verified |
 | AutoGen | `autogen` | `compliance_tools()`, `RegulogComplianceAssistant` | `autogen-agentchat` 0.7.5 (newest) | `FunctionTool`s; guarded `FunctionTool` | Yes (`AssistantAgent` + `ReplayChatCompletionClient`) | No | Verified |
 | PydanticAI | `pydantic-ai` | `RegulogComplianceTool`, `RegulogRegulationRetriever`, `RegulogOutputGuard` | `pydantic-ai-slim` 2.83.0 | Typed `Tool`s; guarded agent tool; output validator | Yes (`Agent.run()` + `FunctionModel`) | No | Verified |
+| Google ADK | `adk` | `RegulogAdkPlugin` | `google-adk` 2.17.1 | Plugin `before_tool_callback` | Yes (`InMemoryRunner` + scripted `BaseLlm`) | No | Verified |
 | Claude Agent SDK | `claude` | `RegulogToolGuard`, `RegulogMcpServer`, `RegulogAgentOptions` | `claude-agent-sdk` 0.1.71; newest 0.2.195 | `PreToolUse` hook; in-process MCP server | Partly (real SDK client, scripted CLI transport) | No | Verified at the SDK boundary |
 
 "Verified" means a test builds a real agent in that framework, with the framework's own offline or
