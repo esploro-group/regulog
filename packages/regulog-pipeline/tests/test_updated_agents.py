@@ -12,10 +12,6 @@ import pytest
 import asyncio
 from unittest.mock import AsyncMock
 
-# These agents are being replaced by Claude Agent SDK skills; marked xfail
-# until the new implementation is complete.
-pytestmark = pytest.mark.xfail(reason="Mocked agents being replaced by Agent SDK skills", strict=False)
-
 from regulog_pipeline.agents import (
     LogicSynthesizerAgent,
     PDFProcessorAgent,
@@ -391,7 +387,7 @@ class TestConflictResolverAgentUpdates:
         resolved_obj = result.result_data['resolved_object']
 
         # Should resolve the conflict
-        assert len(resolved_obj.conflict_resolutions) > 0
+        assert len(resolved_obj.resolutions) > 0
 
     @pytest.mark.asyncio
     async def test_resolution_strategies(self, agent, sample_aggregated_object):
@@ -401,7 +397,7 @@ class TestConflictResolverAgentUpdates:
         resolved_obj = result.result_data['resolved_object']
 
         # Check that resolution strategies were applied
-        for resolution in resolved_obj.conflict_resolutions:
+        for resolution in resolved_obj.resolutions:
             assert resolution.resolution_strategy is not None
             assert resolution.resolution_rationale is not None
 
@@ -430,8 +426,8 @@ class TestConflictResolverAgentUpdates:
         resolved_obj = result.result_data['resolved_object']
 
         # Should prefer primary regulation
-        if resolved_obj.conflict_resolutions:
-            resolution = resolved_obj.conflict_resolutions[0]
+        if resolved_obj.resolutions:
+            resolution = resolved_obj.resolutions[0]
             # May use hierarchical strategy if document names match patterns
             assert resolution.resolution_strategy in agent.resolution_strategies
 
