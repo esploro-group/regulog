@@ -100,7 +100,7 @@ VERDICT_EXAMPLE: Dict[str, Any] = {
                                "COBS_14_3_1R", "SYSC_4_1_1R", "COBS_22_2_1R"],
     "regulations_retrieved": [],
     "derivation_steps": [{
-        "rule": "violation_crypto(\"CLIENT\"). :- is_high_risk(\"true\")., is_retail(\"true\")..",
+        "rule": "violation_crypto(\"CLIENT\") :- is_high_risk(\"true\"), is_retail(\"true\").",
         "substitution": {},
         "derived": "violation_crypto(\"CLIENT\").",
         "regulation_ids": ["COBS_22_2_1R"],
