@@ -166,7 +166,8 @@ def write_proof(record: Dict[str, Any], directory: Path | str) -> Path:
 
     The file carries a ``record_sha256`` field over the record's canonical JSON
     (any existing value is replaced), so :func:`verify_record` can later detect
-    edits. ``record`` itself is not modified.
+    edits. The same value is set on ``record``, so the in-memory record matches
+    the file.
     """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
@@ -175,6 +176,7 @@ def write_proof(record: Dict[str, Any], directory: Path | str) -> Path:
     # (tuples become lists, non-string keys become strings).
     body = json.loads(json.dumps({k: v for k, v in record.items() if k != RECORD_HASH_FIELD}))
     body[RECORD_HASH_FIELD] = record_sha256(body)
+    record[RECORD_HASH_FIELD] = body[RECORD_HASH_FIELD]
     path.write_text(json.dumps(body, indent=2, sort_keys=False))
     return path
 

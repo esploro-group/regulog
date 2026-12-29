@@ -99,7 +99,7 @@ class TestRecordSha256:
 
     def test_new_records_carry_the_hash(self, tmp_path):
         rec, stored = self._written(tmp_path)
-        assert "record_sha256" not in rec  # the caller's dict is not modified
+        assert rec["record_sha256"] == stored["record_sha256"]  # set on the caller's record too
         assert len(stored["record_sha256"]) == 64
         assert stored["record_sha256"] == record_sha256(stored)
         assert verify_record(stored) is True
