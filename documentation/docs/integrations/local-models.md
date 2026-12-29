@@ -32,6 +32,19 @@ uses a nonsecret placeholder bearer value. A private network is not a guarantee
 of trust. Use HTTPS and authentication outside loopback. For DNS names other
 than localhost, supply the server key explicitly for OpenAI-compatible clients.
 
+## Check the judge configuration offline
+
+Constructing a judge validates the settings without calling the server.
+Pass the model and address explicitly to ignore shell defaults.
+
+```python
+from regulog_core.llm_judge import OllamaChatJudge
+
+judge = OllamaChatJudge(model_id="qwen2.5-coder:0.5b", base_url="127.0.0.1", api_key=None)
+assert judge.base_url == "http://127.0.0.1:11434"
+assert judge.num_predict == 1024
+```
+
 ## Reproduce locally
 
 From a checkout with uv, use Python 3.12. No server software ships with regulog.

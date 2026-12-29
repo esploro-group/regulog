@@ -28,6 +28,7 @@ DOCS = {
         "pydantic_ai"],
     "README.md": [],
     "documentation/docs/integrations/index.md": [],
+    "documentation/docs/integrations/local-models.md": [],
     "documentation/docs/integrations/adk.md": ["google.adk"],
     "documentation/docs/integrations/agent-framework.md": ["agent_framework"],
     "documentation/docs/integrations/langchain.md": ["langchain"],
