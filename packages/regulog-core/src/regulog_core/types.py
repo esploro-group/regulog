@@ -37,9 +37,12 @@ class Fact:
             return NotImplemented
         return self.predicate == other.predicate and self.args == other.args
 
-    def __repr__(self) -> str:
+    def _format_atom(self) -> str:
         args_str = ", ".join(f'"{a}"' for a in self.args)
-        return f"{self.predicate}({args_str})."
+        return f"{self.predicate}({args_str})"
+
+    def __repr__(self) -> str:
+        return f"{self._format_atom()}."
 
 
 @dataclass
@@ -60,8 +63,10 @@ class Rule:
     source: str = ""  # e.g. regulation ID
 
     def __repr__(self) -> str:
-        body_str = ", ".join(str(b) for b in self.body)
-        return f"{self.head} :- {body_str}."
+        if not self.body:
+            return f"{self.head._format_atom()}."
+        body_str = ", ".join(b._format_atom() for b in self.body)
+        return f"{self.head._format_atom()} :- {body_str}."
 
 
 @dataclass

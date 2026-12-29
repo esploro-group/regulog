@@ -9,6 +9,7 @@ All notable changes to `regulog-core` are recorded here. Format: [Keep a Changel
 
 ### Fixed
 - The `new_proof_id()` docstring no longer calls the id content-addressable; it is a timestamp plus a random suffix. (#92)
+- `Rule.__repr__` formats head and body atoms without each fact's trailing full stop, so `str(rule)` renders valid Datalog with a single trailing period (including empty-body rules) while `Fact.__repr__` keeps its trailing period. (#12)
 
 ### Fixed
 - The Ollama judge requires an explicit model. Local endpoint handling is shared by the model clients. (#96)

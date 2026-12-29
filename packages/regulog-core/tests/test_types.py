@@ -18,6 +18,7 @@ class TestFact:
         f = Fact("client_profile", ("3", "50000", "35", "medium", "retail"))
         assert "client_profile" in repr(f)
         assert "retail" in repr(f)
+        assert repr(f) == 'client_profile("3", "50000", "35", "medium", "retail").'
 
 
 class TestRule:
@@ -27,9 +28,21 @@ class TestRule:
             body=[Fact("is_high_risk", ("true",))],
             source="COBS_22_6_2R",
         )
-        s = repr(rule)
-        assert "violation" in s
-        assert "is_high_risk" in s
+        assert repr(rule) == 'violation("CLIENT") :- is_high_risk("true").'
+
+    def test_repr_multiple_body_atoms_has_single_trailing_stop(self):
+        rule = Rule(
+            head=Fact("violation_crypto", ("CLIENT",)),
+            body=[Fact("is_high_risk", ("true",)), Fact("is_retail", ("true",))],
+        )
+        assert (
+            str(rule)
+            == 'violation_crypto("CLIENT") :- is_high_risk("true"), is_retail("true").'
+        )
+
+    def test_repr_empty_body_has_single_trailing_stop(self):
+        rule = Rule(head=Fact("foo", ()), body=[])
+        assert str(rule) == "foo()."
 
     def test_source_is_optional(self):
         rule = Rule(head=Fact("foo", ()), body=[])
