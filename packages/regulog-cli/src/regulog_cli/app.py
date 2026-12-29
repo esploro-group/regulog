@@ -155,7 +155,7 @@ app.command("replay", help="Re-run a stored proof and report whether it reproduc
 )
 app.command(
     "verify-record",
-    help="Check a stored proof record against its record_sha256; exit 1 if it was edited.",
+    help="Check a proof file or directory against record_sha256; exit 1 on any mismatch.",
 )(verify_record_cmd.verify_record)
 app.command("mcp", help="Serve regulog's tools to coding agents over MCP (stdio).")(
     mcp_cmd.mcp

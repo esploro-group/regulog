@@ -5,6 +5,7 @@ All notable changes to `regulog-cli` are recorded here.
 ## [Unreleased]
 
 ### Added
+- `regulog verify-record DIR [--json]` checks `*.json` files in name order, reports each result and the totals, and exits 1 if any record was tampered with (#128).
 - `regulog verify-record FILE [--json]` checks a proof record against its `record_sha256`: `valid` (exit 0), `tampered` (exit 1) or `no_hash` for records written before the field existed (exit 0). (#92)
 
 ### Fixed

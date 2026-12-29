@@ -79,6 +79,7 @@ verdict match. Exit 1 if it does not reproduce.
 
 ```bash
 regulog verify-record ./proofs/REGULOG-....json [--json]
+regulog verify-record ./proofs/ [--json]
 ```
 
 Checks that a stored proof record has not been edited since it was written. Every record
@@ -87,6 +88,16 @@ canonical JSON (sorted keys, no whitespace, UTF-8) without that field. The statu
 `tampered` (exit 1) or `no_hash` for records written before the field was added (exit 0; such
 a record cannot be checked for edits). This does not re-run the verdict; `regulog replay` does.
 `proof_id` is a unique id, not a content hash.
+
+For a directory, the command checks `*.json` files in filename order without descending
+into subdirectories. It prints one line per file, then totals. With `--json`, `records`
+contains the single-file results with a `file` name added, and `summary` counts `total`,
+`valid`, `tampered`, `no_hash` and `invalid`. An unreadable file or a file that is not a
+JSON object gets an `invalid` result with an `error`; checking continues.
+
+Any `tampered` record makes the command exit 1. Otherwise it exits 2 for invalid input or
+no matching files, and 0 for valid or hashless records. To require a hash on every record,
+also check that `summary.no_hash` is zero.
 
 ## Rules, regimes and scenarios
 

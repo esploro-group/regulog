@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from regulog_cli.app import app
@@ -76,3 +77,82 @@ def test_invalid_json_exits_2(runner, tmp_path):
     assert runner.invoke(app, ["verify-record", str(bad)]).exit_code == 2
     bad.write_text("[1, 2]")
     assert runner.invoke(app, ["verify-record", str(bad)]).exit_code == 2
+
+
+# Unmodified fixtures from esploro-group/mpl (MIT), dd308492ae539808878a53704102bba1d9b656cf,
+# crates/mpl-protocol/tests/fixtures/regulog/{rust-written,python-written}.
+MPL = Path(__file__).parent / "fixtures" / "mpl"
+VALID = MPL / "MPL-fixture-interaction.json"
+TAMPERED = MPL / "REGULOG-fixture-tampered.json"
+NO_HASH = MPL / "REGULOG-fixture-nohash.json"
+
+
+@pytest.mark.parametrize(
+    "files, statuses, expected_code",
+    [
+        ([VALID, VALID], ["valid", "valid"], 0),
+        ([VALID, NO_HASH], ["valid", "no_hash"], 0),
+        ([VALID, TAMPERED, NO_HASH], ["valid", "tampered", "no_hash"], 1),
+    ],
+)
+def test_directory_in_name_order(runner, tmp_path, files, statuses, expected_code):
+    for i, source in reversed(list(enumerate(files))):
+        (tmp_path / f"{i}.json").write_bytes(source.read_bytes())
+    (tmp_path / "notes.txt").write_text("ignore")
+    nested = tmp_path / "nested.json"
+    nested.mkdir()
+    (nested / "other.json").write_bytes(TAMPERED.read_bytes())
+
+    summary = {
+        "total": len(files),
+        "valid": statuses.count("valid"),
+        "tampered": statuses.count("tampered"),
+        "no_hash": statuses.count("no_hash"),
+        "invalid": 0,
+    }
+    text = runner.invoke(app, ["verify-record", str(tmp_path)])
+    assert text.exit_code == expected_code
+    assert text.stdout.splitlines() == [
+        f"{i}.json: {status.replace('_', ' ')}" for i, status in enumerate(statuses)
+    ] + [
+        f"{len(files)} total: {summary['valid']} valid, {summary['tampered']} tampered, "
+        f"{summary['no_hash']} no hash, 0 invalid"
+    ]
+    code, payload = _check(runner, tmp_path)
+    assert code == expected_code
+    assert payload["summary"] == summary
+    assert [(r["file"], r["status"]) for r in payload["records"]] == [
+        (f"{i}.json", status) for i, status in enumerate(statuses)
+    ]
+
+
+def test_bad_input_does_not_hide_later_records(runner, tmp_path):
+    (tmp_path / "a.json").write_text("[")
+    (tmp_path / "b.json").write_bytes(VALID.read_bytes())
+    code, payload = _check(runner, tmp_path)
+    assert code == 2
+    assert [r["status"] for r in payload["records"]] == ["invalid", "valid"]
+    assert payload["summary"]["invalid"] == 1
+    (tmp_path / "c.json").write_bytes(TAMPERED.read_bytes())
+    assert _check(runner, tmp_path)[0] == 1
+
+
+def test_empty_directory_is_not_a_successful_check(runner, tmp_path):
+    code, payload = _check(runner, tmp_path)
+    assert code == 2
+    assert payload["records"] == []
+    assert payload["summary"]["total"] == 0
+
+
+def test_single_mpl_file_keeps_original_output(runner):
+    text = runner.invoke(app, ["verify-record", str(VALID)])
+    assert text.exit_code == 0
+    assert text.stdout.strip() == "valid: MPL-fixture-interaction matches its record_sha256"
+    digest = json.loads(VALID.read_bytes())["record_sha256"]
+    assert _check(runner, VALID) == (0, {
+        "status": "valid",
+        "intact": True,
+        "proof_id": "MPL-fixture-interaction",
+        "stored_record_sha256": digest,
+        "computed_record_sha256": digest,
+    })

@@ -1,0 +1,12 @@
+{
+  "proof_id": "REGULOG-fixture-nohash",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-29T12:00:00.000000+00:00",
+  "inputs": {
+    "legacy": true
+  },
+  "verdict": {
+    "status": "COMPLIANT"
+  },
+  "rule_pack_digests": {}
+}
