@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- Proof records carry `record_sha256`, a SHA-256 over their canonical JSON, and `regulog verify-record FILE` (or `regulog_core.verify_record`) reports whether a stored record is `valid`, `tampered` (exit 1) or has no hash because it predates the field (#92).
 - Local model routes (#96). OllamaAdapter defaults to localhost without a key (key-only configurations retain ollama.com), so request mock mode explicitly for offline demos. OllamaChatJudge now requires a model. OpenAI-compatible local endpoints can run without a key.
 - Google ADK adapter: `RegulogAdkPlugin` checks each tool call with regulog before it runs (#79).
 - CrewAI: `RegulogToolCallHook`, a before-tool-call hook that blocks any tool call regulog does not release, failing closed on errors (#83).

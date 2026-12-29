@@ -24,7 +24,7 @@ from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, Iterable, Sequence
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence
 
 from regulog_core.types import Rule
 
@@ -90,7 +90,11 @@ def to_jsonable(obj: Any) -> Any:
 # ---------------------------------------------------------------------------
 
 def new_proof_id(prefix: str = "REGULOG") -> str:
-    """A new content-addressable proof identifier with timestamp + uuid suffix."""
+    """A new unique proof identifier: ``<prefix>-<UTC timestamp>-<random suffix>``.
+
+    The id is not derived from the record's content; ``write_proof`` adds a
+    ``record_sha256`` content hash for that (see :func:`verify_record`).
+    """
     ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     return f"{prefix}-{ts}-{uuid.uuid4().hex[:8]}"
 
@@ -122,12 +126,56 @@ def make_proof_record(
     }
 
 
+#: Name of the content-hash field ``write_proof`` adds to every proof record.
+RECORD_HASH_FIELD = "record_sha256"
+
+
+def canonical_json(obj: Any) -> str:
+    """Canonical JSON: sorted keys, no insignificant whitespace, not ASCII-escaped.
+
+    The same form carveout uses for its ``decision_id``; hash its UTF-8 bytes.
+    """
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def record_sha256(record: Mapping[str, Any]) -> str:
+    """SHA-256 (hex) of the canonical JSON of ``record`` without its ``record_sha256`` field."""
+    body = {k: v for k, v in record.items() if k != RECORD_HASH_FIELD}
+    return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
+
+
+def verify_record(record: Mapping[str, Any]) -> Optional[bool]:
+    """Check a stored proof record against its own ``record_sha256``.
+
+    Returns ``True`` if the record is intact, ``False`` if any field was changed
+    after it was written (or the hash field itself is malformed), and ``None`` if
+    the record carries no ``record_sha256`` (records written before regulog added
+    it). ``None`` is falsy: treat it as "cannot vouch", not as "intact".
+
+    This shows the record has not been edited since it was written. It does not
+    show the verdict reproduces; ``regulog replay`` re-runs it for that.
+    """
+    if RECORD_HASH_FIELD not in record:
+        return None
+    claimed = record[RECORD_HASH_FIELD]
+    return isinstance(claimed, str) and claimed == record_sha256(record)
+
+
 def write_proof(record: Dict[str, Any], directory: Path | str) -> Path:
-    """Persist a proof record as ``<proof_id>.json`` in ``directory``."""
+    """Persist a proof record as ``<proof_id>.json`` in ``directory``.
+
+    The file carries a ``record_sha256`` field over the record's canonical JSON
+    (any existing value is replaced), so :func:`verify_record` can later detect
+    edits. ``record`` itself is not modified.
+    """
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"{record['proof_id']}.json"
-    path.write_text(json.dumps(record, indent=2, sort_keys=False))
+    # Round-trip through JSON first so the hash is over exactly what is read back
+    # (tuples become lists, non-string keys become strings).
+    body = json.loads(json.dumps({k: v for k, v in record.items() if k != RECORD_HASH_FIELD}))
+    body[RECORD_HASH_FIELD] = record_sha256(body)
+    path.write_text(json.dumps(body, indent=2, sort_keys=False))
     return path
 
 
@@ -143,4 +191,8 @@ __all__ = [
     "make_proof_record",
     "write_proof",
     "read_proof",
+    "RECORD_HASH_FIELD",
+    "canonical_json",
+    "record_sha256",
+    "verify_record",
 ]

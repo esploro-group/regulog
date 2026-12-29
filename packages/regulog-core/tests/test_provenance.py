@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
+import re
 
 import pytest
 
@@ -12,8 +15,11 @@ from regulog_core import (
     content_hash_rule_pack,
     make_proof_record,
     read_proof,
+    record_sha256,
+    verify_record,
     write_proof,
 )
+from regulog_core.provenance import new_proof_id
 
 
 SAMPLE_REGS = [
@@ -79,3 +85,58 @@ class TestProofRecord:
             proof_id="CUSTOM-001",
         )
         assert rec["proof_id"] == "CUSTOM-001"
+
+
+class TestRecordSha256:
+    def _written(self, tmp_path):
+        rec = make_proof_record(
+            inputs={"scenario": "Buy Bitcoin, get £50", "client": {"is_retail": True},
+                    "tags": ("a", "b")},
+            verdict={"compliant": False, "violations": [{"predicate": "p", "args": ["C"]}]},
+            rule_pack_digests={"resolved": "0" * 64},
+        )
+        return rec, read_proof(write_proof(rec, tmp_path))
+
+    def test_new_records_carry_the_hash(self, tmp_path):
+        rec, stored = self._written(tmp_path)
+        assert "record_sha256" not in rec  # the caller's dict is not modified
+        assert len(stored["record_sha256"]) == 64
+        assert stored["record_sha256"] == record_sha256(stored)
+        assert verify_record(stored) is True
+        assert stored["proof_id"] == rec["proof_id"]
+
+    def test_hash_is_sha256_of_canonical_json_without_the_field(self, tmp_path):
+        _, stored = self._written(tmp_path)
+        body = {k: v for k, v in stored.items() if k != "record_sha256"}
+        canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        assert stored["record_sha256"] == hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    def test_editing_any_field_fails(self, tmp_path):
+        _, stored = self._written(tmp_path)
+        for key in [k for k in stored if k != "record_sha256"]:
+            edited = copy.deepcopy(stored)
+            edited[key] = "edited"
+            assert verify_record(edited) is False, key
+        nested = copy.deepcopy(stored)
+        nested["verdict"]["compliant"] = True
+        assert verify_record(nested) is False
+        added = copy.deepcopy(stored)
+        added["extra"] = 1
+        assert verify_record(added) is False
+        bad_hash = copy.deepcopy(stored)
+        bad_hash["record_sha256"] = None
+        assert verify_record(bad_hash) is False
+
+    def test_records_without_a_hash_report_no_hash(self, tmp_path):
+        _, stored = self._written(tmp_path)
+        del stored["record_sha256"]
+        assert verify_record(stored) is None
+
+    def test_rewriting_a_record_reseals_it(self, tmp_path):
+        _, stored = self._written(tmp_path)
+        stored["record_sha256"] = "stale"
+        again = read_proof(write_proof(stored, tmp_path / "again"))
+        assert verify_record(again) is True
+
+    def test_proof_id_format_unchanged(self):
+        assert re.fullmatch(r"REGULOG-\d{8}-\d{6}-[0-9a-f]{8}", new_proof_id())

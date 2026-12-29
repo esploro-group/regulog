@@ -4,6 +4,9 @@ All notable changes to `regulog-cli` are recorded here.
 
 ## [Unreleased]
 
+### Added
+- `regulog verify-record FILE [--json]` checks a proof record against its `record_sha256`: `valid` (exit 0), `tampered` (exit 1) or `no_hash` for records written before the field existed (exit 0). (#92)
+
 ### Fixed
 - Report missing local model configuration as a command error when verifying with LLM facts. (#96)
 - `regulog verify --persist` records the SHA-256 content hash of the resolved regulations in `rule_pack_digests` instead of the rules-file path or pack name, and `regulog replay` reports `rule_pack_digest_drift` when the rules have changed since the proof was recorded. (#7)

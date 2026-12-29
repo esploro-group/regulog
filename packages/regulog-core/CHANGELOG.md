@@ -4,6 +4,12 @@ All notable changes to `regulog-core` are recorded here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- `write_proof` adds `record_sha256` to each proof record: the SHA-256 of its canonical JSON (sorted keys, no whitespace, UTF-8) without that field. `verify_record(record)` returns `True` (intact), `False` (edited) or `None` (no hash: written before this change); `record_sha256(record)` computes the hash. `proof_id` is unchanged. (#92)
+
+### Fixed
+- The `new_proof_id()` docstring no longer calls the id content-addressable; it is a timestamp plus a random suffix. (#92)
+
 ### Fixed
 - The Ollama judge requires an explicit model. Local endpoint handling is shared by the model clients. (#96)
 - Judge refusals, provider failures, missing fields and invalid scores or flags now escalate with a reason without stopping other principles. Added fake-provider and optional simllm failure matrices (#98).

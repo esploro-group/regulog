@@ -14,6 +14,7 @@ _EXPECTED = (
     "index",
     "rules",
     "replay",
+    "verify-record",
     "scenarios",
     "regimes",
     "init",

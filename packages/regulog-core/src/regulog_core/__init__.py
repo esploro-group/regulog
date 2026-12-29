@@ -42,6 +42,8 @@ from regulog_core.provenance import (
     make_proof_record,
     write_proof,
     read_proof,
+    record_sha256,
+    verify_record,
 )
 from regulog_core._registry import (
     RulePackUnavailable,
@@ -74,6 +76,8 @@ __all__ = [
     "make_proof_record",
     "write_proof",
     "read_proof",
+    "record_sha256",
+    "verify_record",
     # registry
     "discover_rule_packs",
     "discover_rule_pack_backends",

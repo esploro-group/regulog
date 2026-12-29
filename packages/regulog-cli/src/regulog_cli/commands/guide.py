@@ -37,6 +37,9 @@ COMMANDS = [
      "statute text, a reproducible decision_id. Packs are drafts with no legal review."),
     ("regulog verify ... --persist DIR", "Also write a replayable proof record to DIR."),
     ("regulog replay PROOF.json [--json]", "Re-run a proof record; exit 1 if it does not reproduce."),
+    ("regulog verify-record PROOF.json [--json]",
+     "Check a proof record against its record_sha256: valid, tampered (exit 1) or no_hash "
+     "(written before records carried one)."),
     ("regulog samples [PACK] [--json]", "List sample packs and scenarios, or one pack's rules and Datalog."),
     ("regulog ui [--port 8765] [--no-browser]",
      "Local web UI on 127.0.0.1 (verify, proofs and replay, rules and retrieval, "

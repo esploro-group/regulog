@@ -25,6 +25,7 @@ from regulog_cli.commands import (
     rules as rules_cmd,
     scenarios as scenarios_cmd,
     verify as verify_cmd,
+    verify_record as verify_record_cmd,
     ui as ui_cmd,
     version as version_cmd,
 )
@@ -152,6 +153,10 @@ app.command("index", help="Build a zvec semantic index from a regulation corpus.
 app.command("replay", help="Re-run a stored proof and report whether it reproduces.")(
     replay_cmd.replay
 )
+app.command(
+    "verify-record",
+    help="Check a stored proof record against its record_sha256; exit 1 if it was edited.",
+)(verify_record_cmd.verify_record)
 app.command("mcp", help="Serve regulog's tools to coding agents over MCP (stdio).")(
     mcp_cmd.mcp
 )
