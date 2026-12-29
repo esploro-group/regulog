@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from regulog_core.model_endpoint import local_endpoint, ollama_url, require_ollama_key
 from regulog_core.types import (
     ClusterAssessment,
     Principle,
@@ -126,7 +127,7 @@ def _extract_json(text: str) -> Dict[str, Any]:
 class OllamaChatJudge:
     """Calls an Ollama chat endpoint (local or cloud) for the judge."""
 
-    model_id: str = "gpt-oss:120b-cloud"
+    model_id: str = field(default_factory=lambda: os.environ.get("REGULOG_JUDGE_MODEL", ""))
     base_url: str = field(default_factory=lambda: os.environ.get("OLLAMA_HOST", "http://localhost:11434"))
     api_key: Optional[str] = field(default_factory=lambda: os.environ.get("OLLAMA_API_KEY"))
     temperature: float = 0.0
@@ -134,7 +135,15 @@ class OllamaChatJudge:
     timeout: float = 180.0
     trace_dir: Optional[Path] = None
 
+    num_predict: int = 1024
+
     def __post_init__(self) -> None:
+        self.base_url = ollama_url(self.base_url)
+        if not self.model_id or not self.model_id.strip():
+            raise ValueError("Specify model_id or REGULOG_JUDGE_MODEL")
+        require_ollama_key(self.base_url, self.api_key)
+        if self.num_predict <= 0:
+            raise ValueError("num_predict must be positive")
         if isinstance(self.trace_dir, str):
             self.trace_dir = Path(self.trace_dir)
         if self.trace_dir is not None:
@@ -166,19 +175,25 @@ class OllamaChatJudge:
                 {"role": "user", "content": user},
             ],
             "stream": False,
-            "options": {"temperature": self.temperature, "seed": self.seed},
+            "options": {"temperature": self.temperature, "seed": self.seed, "num_predict": self.num_predict},
             "format": "json",
         }
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        response = requests.post(
-            f"{self.base_url.rstrip('/')}/api/chat",
-            json=payload,
-            headers=headers,
-            timeout=self.timeout,
-        )
+        with requests.Session() as session:
+            if local_endpoint(self.base_url):
+                session.trust_env = False
+            response = session.post(
+                f"{self.base_url.rstrip('/')}/api/chat",
+                json=payload,
+                headers=headers,
+                timeout=self.timeout,
+                allow_redirects=False,
+            )
+        if 300 <= response.status_code < 400:
+            raise ValueError("unexpected judge redirect")
         response.raise_for_status()
         body = response.json()
         if not isinstance(body, dict) or not isinstance(body.get("message"), dict):

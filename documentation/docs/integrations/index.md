@@ -1,5 +1,7 @@
 # Integrations Overview
 
+[Run model-backed steps with a local server](local-models.md).
+
 The regulog packages are not on PyPI. Obtain a source checkout and install
 [uv](https://docs.astral.sh/uv/), then run the selected command below at the
 repository root. The commands use the checkout's lockfile and create `.venv`.

@@ -2,7 +2,7 @@
 
 > LLM provider adapters and prompt builders for [regulog](https://github.com/esploro-group/regulog). Concrete generators that satisfy the `regulog-runtime` LLM proof contract.
 
-`regulog-llm` houses the LLM-facing pieces of regulog: the `OpenAIProofGenerator` (GPT-4 driven Datalog + Squirrel proof generation), the `OllamaAdapter` (Ollama Cloud chat / tool-calling), and the `CompliancePromptBuilder` that turns a `ProofGenerationContext` into a structured dual-engine prompt.
+`regulog-llm` houses the LLM-facing pieces of regulog: the `OpenAIProofGenerator` (GPT-4 driven Datalog + Squirrel proof generation), the `OllamaAdapter` (local or hosted Ollama chat / tool-calling), and the `CompliancePromptBuilder` that turns a `ProofGenerationContext` into a structured dual-engine prompt.
 
 The provider SDKs are **optional extras** — install only the adapter you need. The package itself depends on `regulog-core` and `regulog-runtime` (for the abstract `LLMProofGenerator` contract and the `GeneratedComplianceProof` containers).
 
@@ -58,7 +58,7 @@ produce a proof; `get_token_usage()` then returns `None`.
 ```python
 from regulog_llm import OllamaAdapter
 
-adapter = OllamaAdapter()  # auto-detects OLLAMA_API_KEY; falls back to mock mode
+adapter = OllamaAdapter()  # localhost by default without a key. Use mock_mode=True for demos.
 response = await adapter.chat(
     messages=[{"role": "user", "content": "Verify FCA suitability"}],
     tools=[...],
@@ -70,7 +70,7 @@ print(response.content, response.tool_calls)
 
 **In scope (`regulog-llm`):**
 - `OpenAIProofGenerator` — GPT-4 / GPT-4-turbo proof generation
-- `OllamaAdapter`, `OllamaMessage` — Ollama Cloud chat + tool calling, mock mode for demos
+- `OllamaAdapter`, `OllamaMessage` — local or hosted Ollama chat + tool calling, mock mode for demos
 - `CompliancePromptBuilder` — dual-engine (Datalog + Squirrel) prompt templates
 
 **Out of scope** — install the relevant sibling package:

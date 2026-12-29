@@ -1,13 +1,13 @@
-"""Ollama Cloud adapter for regulog.
+"""Ollama adapter for regulog.
 
-Provides a unified interface to Ollama Cloud (https://ollama.com) for LLM
+Provides a unified interface to local and hosted Ollama for LLM
 inference, supporting both real API calls and mock/cached responses for
 demo purposes.
 
 Environment variables:
-    OLLAMA_API_KEY: API key for Ollama Cloud (Bearer token).
+    OLLAMA_API_KEY: API key for Ollama (Bearer token).
     OLLAMA_MODEL: Model to use (default: ``llama3.3:latest``).
-    OLLAMA_HOST: Ollama host (default: ``https://ollama.com``).
+    OLLAMA_HOST: Server URL (key-only configurations retain ollama.com).
 
 Usage::
 
@@ -19,7 +19,7 @@ Usage::
 
 The ``ollama`` Python SDK is an **optional** dependency — install
 ``regulog-llm[ollama]`` to enable real API calls. Without it the adapter
-still constructs and runs in mock mode.
+can still run in explicit mock mode.
 """
 
 from __future__ import annotations
@@ -29,6 +29,9 @@ import logging
 import os
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
+
+from regulog_core.model_endpoint import local_endpoint, ollama_url, require_ollama_key
 
 # Lazy provider import — matches the optional-extra pattern used by
 # regulog-search for ``zvec``. Importing the SDK at module scope is fine,
@@ -54,7 +57,7 @@ def _require_ollama() -> Any:
 
 @dataclass
 class OllamaMessage:
-    """Normalized message from Ollama Cloud."""
+    """Normalized message from Ollama."""
 
     role: str
     content: Optional[str] = None
@@ -62,7 +65,7 @@ class OllamaMessage:
 
 
 class OllamaAdapter:
-    """Adapter for Ollama Cloud LLM inference.
+    """Adapter for Ollama LLM inference.
 
     Supports:
 
@@ -81,18 +84,34 @@ class OllamaAdapter:
     ):
         self.api_key = api_key or os.getenv("OLLAMA_API_KEY")
         self.model = model or os.getenv("OLLAMA_MODEL", "llama3.3:latest")
-        self.host = host or os.getenv("OLLAMA_HOST", "https://ollama.com")
-        self.mock_mode = mock_mode if mock_mode is not None else (self.api_key is None)
+        # Preserve the destination for existing key-only hosted users.
+        default = "https://ollama.com" if self.api_key else "http://localhost:11434"
+        self.host = ollama_url(host or os.getenv("OLLAMA_HOST") or default)
+        parts = urlsplit(self.host)
+        if mock_mode is None:
+            setting = os.getenv("REGULOG_LLM_MOCK", "").strip().lower()
+            if setting in ("1", "true", "yes"):
+                mock_mode = True
+            elif setting in ("0", "false", "no"):
+                mock_mode = False
+            elif setting:
+                raise ValueError("Set REGULOG_LLM_MOCK to 0 or 1")
+            else:
+                mock_mode = False
+        if not mock_mode:
+            require_ollama_key(self.host, self.api_key)
+        self.mock_mode = mock_mode
 
         self._client: Optional[Any] = None
         if not self.mock_mode and _ollama is not None:
             headers = {}
             if self.api_key:
                 headers["Authorization"] = f"Bearer {self.api_key}"
-            self._client = _ollama.Client(host=self.host, headers=headers)
-            logger.info(f"Ollama client initialized: {self.host} model={self.model}")
+            kwargs = {"trust_env": False, "follow_redirects": False} if local_endpoint(self.host) else {}
+            self._client = _ollama.Client(host=self.host, headers=headers, **kwargs)
+            logger.info("Ollama client initialized: %s", parts.netloc)
         elif self.mock_mode:
-            logger.info("Ollama adapter running in MOCK mode (no API key)")
+            logger.warning("Ollama adapter running in MOCK mode")
         else:
             logger.warning(
                 "Ollama client not available (ollama package not installed). "
@@ -110,7 +129,7 @@ class OllamaAdapter:
         stream: bool = False,
         options: Optional[Dict[str, Any]] = None,
     ) -> OllamaMessage:
-        """Send a chat request to Ollama Cloud.
+        """Send a chat request to Ollama.
 
         Args:
             messages: List of messages in OpenAI format.

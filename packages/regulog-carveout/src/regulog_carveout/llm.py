@@ -10,8 +10,8 @@ each with a verbatim quote as evidence. Its output is then checked:
 
 Facts it keeps are labelled ``llm:<provider>:<model> (unverified)`` in the
 record, and a proof replay reuses them rather than calling the model again.
-It runs only when ``OPENAI_API_KEY`` is set and the ``openai`` package is
-installed (``regulog-carveout[llm]``); otherwise it contributes nothing and
+It requires an API key or explicit local endpoint and the ``openai`` package
+(``regulog-carveout[llm]``); otherwise it contributes nothing and
 says so. Tests never call a model: they inject ``complete=``.
 
 Use it to draft facts for a person to confirm, not as the source of truth:
@@ -24,6 +24,8 @@ import json
 import os
 import re
 from typing import Any, Callable, Dict, List, Mapping, Optional
+
+from regulog_core.model_endpoint import local_endpoint
 
 from regulog_core import ClientProfile
 
@@ -99,7 +101,16 @@ def openai_complete(model: str) -> Complete:
     """A ``complete`` function using OpenAI structured outputs (needs ``openai``)."""
     from openai import OpenAI
 
-    client = OpenAI()
+    base_url = os.environ.get("OPENAI_BASE_URL", "")
+    if local_endpoint(base_url):
+        import httpx
+
+        client = OpenAI(
+            api_key=os.environ.get("OPENAI_API_KEY") or "local-placeholder", base_url=base_url,
+            http_client=httpx.Client(trust_env=False, follow_redirects=False),
+        )
+    else:
+        client = OpenAI()
 
     def complete(prompt: str, schema: Dict[str, Any]) -> Mapping[str, Any]:
         resp = client.chat.completions.create(
@@ -128,8 +139,8 @@ def openai_complete(model: str) -> Complete:
 
 
 def llm_configured() -> bool:
-    """True when ``OPENAI_API_KEY`` is set and ``openai`` is importable."""
-    if not os.environ.get("OPENAI_API_KEY"):
+    """Require the SDK and either a key or an explicit local endpoint."""
+    if not (os.environ.get("OPENAI_API_KEY") or local_endpoint(os.environ.get("OPENAI_BASE_URL", ""))):
         return False
     try:
         import openai  # noqa: F401
@@ -145,7 +156,10 @@ class LLMFactExtractor:
 
     def __init__(self, model: Optional[str] = None, *, complete: Optional[Complete] = None,
                  provider: str = "openai") -> None:
-        self.model = model or os.environ.get("REGULOG_LLM_MODEL") or "gpt-4o-mini"
+        model = model or os.environ.get("REGULOG_LLM_MODEL")
+        if complete is None and local_endpoint(os.environ.get("OPENAI_BASE_URL", "")) and not (model or "").strip():
+            raise ValueError("Specify model or REGULOG_LLM_MODEL for local fact extraction")
+        self.model = model or "gpt-4o-mini"
         self.provider = provider if complete is None else "custom"
         self._complete = complete
         self.name = f"llm:{self.provider}:{self.model} (unverified)"
@@ -161,7 +175,7 @@ class LLMFactExtractor:
                 specs: Mapping[str, Any]) -> List[ExtractedFact]:
         self.last_note = None
         if not self.available():
-            self.last_note = ("not run: set OPENAI_API_KEY and install "
+            self.last_note = ("not run: set OPENAI_API_KEY or a local OPENAI_BASE_URL and install "
                               "regulog-carveout[llm] to use the LLM extractor")
             return []
         if not text.strip():

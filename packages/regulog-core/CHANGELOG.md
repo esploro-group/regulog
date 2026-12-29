@@ -5,6 +5,7 @@ All notable changes to `regulog-core` are recorded here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed
+- The Ollama judge requires an explicit model. Local endpoint handling is shared by the model clients. (#96)
 - Judge refusals, provider failures, missing fields and invalid scores or flags now escalate with a reason without stopping other principles. Added fake-provider and optional simllm failure matrices (#98).
 
 ## [0.3.0] — 2026-04-30

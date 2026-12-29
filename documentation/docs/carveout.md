@@ -100,8 +100,10 @@ print(result.carveout["facts"]["extracted"]["comm.is_invitation_or_inducement"])
 **(c) An optional LLM extractor.** `regulog_carveout.llm.LLMFactExtractor` asks a model, with a
 structured-output schema built from the pack's facts, for facts the text clearly states, each
 with a verbatim quote. A fact whose quote is not in the text, or whose value has the wrong type,
-is dropped. It runs only when `OPENAI_API_KEY` is set (`regulog verify ... --llm-facts`), never in
-the tests, and its facts are labelled `llm:...(unverified)` in the record.
+is dropped. Enable it with `regulog verify ... --llm-facts`. Use `OPENAI_API_KEY` for hosted
+access or set a [local endpoint](integrations/local-models.md) with `OPENAI_BASE_URL` and
+`REGULOG_LLM_MODEL` for keyless local inference. Facts are labelled `llm:...(unverified)`
+in the record.
 
 Refusals, provider failures, missing content and malformed fact structures contribute
 no facts and record a reason in the extractor's note. A valid `{"facts": []}` means

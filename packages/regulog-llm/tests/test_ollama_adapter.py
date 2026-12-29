@@ -17,11 +17,15 @@ from regulog_llm.ollama import OllamaAdapter, OllamaMessage
 class TestOllamaAdapterMockMode:
     """Test adapter in mock mode (no API key)."""
 
-    def test_mock_mode_without_api_key(self):
-        """Adapter defaults to mock mode when no API key is set."""
-        adapter = OllamaAdapter(api_key=None, mock_mode=None)
-        assert adapter.mock_mode is True
-        assert adapter.is_available() is False
+    @pytest.mark.parametrize("setting", [None, "0"])
+    def test_hosted_requires_key(self, monkeypatch, setting):
+        monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+        monkeypatch.delenv("REGULOG_LLM_MOCK", raising=False)
+        if setting:
+            monkeypatch.setenv("REGULOG_LLM_MOCK", setting)
+        with pytest.raises(ValueError, match="OLLAMA_API_KEY"):
+            OllamaAdapter(host="https://ollama.com")
+        assert OllamaAdapter(host="https://ollama.com", mock_mode=True).mock_mode
 
     def test_mock_mode_explicit(self):
         """Adapter respects explicit ``mock_mode=True``."""
@@ -88,10 +92,11 @@ class TestOllamaAdapterConfig:
         adapter = OllamaAdapter(model="qwen3", mock_mode=True)
         assert adapter.model == "qwen3"
 
-    def test_host_default(self):
-        """Default host is ``https://ollama.com``."""
+    def test_host_default(self, monkeypatch):
+        monkeypatch.delenv("OLLAMA_HOST", raising=False)
+        monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
         adapter = OllamaAdapter(mock_mode=True)
-        assert adapter.host == "https://ollama.com"
+        assert adapter.host == "http://localhost:11434"
 
 
 @pytest.mark.asyncio

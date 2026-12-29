@@ -163,3 +163,20 @@ def test_verify_persist_writes_proof(
     record = json.loads(proofs[0].read_text())
     assert "proof_id" in record
     assert "verdict" in record
+
+
+def test_local_facts_missing_model_is_input_error(runner: CliRunner, monkeypatch) -> None:
+    import pytest
+
+    pytest.importorskip("carveout")
+    pytest.importorskip("regulog_carveout")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("REGULOG_LLM_MODEL", raising=False)
+    result = runner.invoke(app, [
+        "verify", "--rules-pack", "carveout:uk-financial-promotion",
+        "--scenario", "Example", "--llm-facts",
+    ])
+    assert result.exit_code == 2
+    assert "REGULOG_LLM_MODEL" in (result.stdout + (result.stderr or ""))
+    assert "Traceback" not in (result.stdout + (result.stderr or ""))

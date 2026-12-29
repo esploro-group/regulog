@@ -5,6 +5,7 @@ All notable changes to `regulog-carveout` are recorded here. Format: [Keep a Cha
 ## [Unreleased]
 
 ### Fixed
+- Allow keyless local OpenAI-compatible fact extraction with an explicit model. (#96)
 - The optional LLM fact extractor rejects refused, empty, malformed and failed model replies, records the reason, and contributes no facts from them (#98).
 
 ### Added

@@ -16,6 +16,7 @@ import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from regulog_core.model_endpoint import local_endpoint
 from regulog_runtime.generated_code import (
     GeneratedComplianceProof,
     GeneratedDatalogCode,
@@ -88,7 +89,7 @@ class OpenAIProofGenerator(LLMProofGenerator):
     def __init__(
         self,
         api_key: Optional[str] = None,
-        model: str = "gpt-4-turbo-preview",
+        model: Optional[str] = None,
         temperature: float = 0.0,
         max_tokens: int = 4000,
         include_examples: bool = True,
@@ -97,7 +98,7 @@ class OpenAIProofGenerator(LLMProofGenerator):
 
         Args:
             api_key: OpenAI API key (default: from ``OPENAI_API_KEY`` env var)
-            model: OpenAI model to use (default: ``gpt-4-turbo-preview``)
+            model: Required for local endpoints. Hosted default: ``gpt-4-turbo-preview``.
             temperature: Generation temperature (default: 0.0 for determinism)
             max_tokens: Maximum tokens in response (default: 4000)
             include_examples: Include examples in prompts (default: True)
@@ -105,18 +106,31 @@ class OpenAIProofGenerator(LLMProofGenerator):
         openai_module = _require_openai()
 
         self.api_key = api_key or os.getenv("OPENAI_API_KEY")
+        base_url = os.getenv("OPENAI_BASE_URL", "")
+        if not self.api_key and local_endpoint(base_url):
+            self.api_key = "local-placeholder"
         if not self.api_key:
             raise ValueError(
                 "OpenAI API key required. Set OPENAI_API_KEY environment variable "
                 "or pass api_key parameter"
             )
 
-        self.model = model
+        if local_endpoint(base_url) and not (model or "").strip():
+            raise ValueError("Specify a local model for OpenAIProofGenerator")
+        self.model = model or "gpt-4-turbo-preview"
         self.temperature = temperature
         self.max_tokens = max_tokens
 
         # Initialize OpenAI client
-        self.client = openai_module.OpenAI(api_key=self.api_key)
+        if local_endpoint(base_url):
+            import httpx
+
+            self.client = openai_module.OpenAI(
+                api_key=self.api_key, base_url=base_url,
+                http_client=httpx.Client(trust_env=False, follow_redirects=False),
+            )
+        else:
+            self.client = openai_module.OpenAI(api_key=self.api_key)
 
         # Prompt builder
         self.prompt_builder = CompliancePromptBuilder(include_examples=include_examples)
@@ -126,7 +140,7 @@ class OpenAIProofGenerator(LLMProofGenerator):
         self.last_response: Optional[str] = None
         self.last_token_usage: Optional[Dict[str, int]] = None
 
-        logger.info(f"OpenAI generator initialized with model: {model}")
+        logger.info(f"OpenAI generator initialized with model: {self.model}")
 
     async def generate_proof(
         self,

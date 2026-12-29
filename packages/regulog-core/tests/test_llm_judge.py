@@ -62,16 +62,19 @@ def valid_reply(confidence=0.2, escalate=True):
         "timeout", "abort", "string-false", "null-content", "empty-content", "array",
         "missing-message", "invalid-envelope", "truncated"])
 def test_judge_failure_matrix(monkeypatch, threshold, body, error, reason):
-    response = Mock()
+    response = Mock(status_code=200)
     response.json.return_value = body
     response.raise_for_status.side_effect = error
     post = Mock(return_value=response)
     if isinstance(error, (TimeoutError, ConnectionError)):
         post.side_effect = error
-    monkeypatch.setitem(sys.modules, "requests", SimpleNamespace(post=post))
+    from contextlib import nullcontext
+
+    session = SimpleNamespace(post=post)
+    monkeypatch.setitem(sys.modules, "requests", SimpleNamespace(Session=lambda: nullcontext(session)))
 
     assessment, = LLMJudgeAssessor(
-        [make_principle(threshold)], judge=OllamaChatJudge(api_key=None),
+        [make_principle(threshold)], judge=OllamaChatJudge(model_id="fixture", api_key=None),
     ).assess("A fictional promotion")
 
     assert assessment.escalation_required is True

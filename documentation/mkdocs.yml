@@ -87,6 +87,7 @@ nav:
     - Extending regulog: architecture/extending-regulog.md
   - Integrations:
     - Overview: integrations/index.md
+    - Local models: integrations/local-models.md
     - LangChain: integrations/langchain.md
     - LangGraph: integrations/langgraph.md
     - CrewAI: integrations/crewai.md

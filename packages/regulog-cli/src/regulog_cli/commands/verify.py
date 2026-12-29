@@ -170,7 +170,7 @@ def verify(
     ),
     llm_facts: bool = typer.Option(
         False, "--llm-facts",
-        help="carveout packs: also draft facts with an LLM (needs OPENAI_API_KEY); labelled "
+        help="carveout packs: also draft facts with an LLM (OPENAI_API_KEY or local OPENAI_BASE_URL and REGULOG_LLM_MODEL); labelled "
              "unverified in the record.",
     ),
 ) -> None:
@@ -244,7 +244,11 @@ def verify(
             from regulog_carveout.llm import LLMFactExtractor
 
             pack_id = str(backend["id"]).split(":", 1)[-1]
-            options["extractors"] = default_extractors(pack_id) + [LLMFactExtractor()]
+            try:
+                extractor = LLMFactExtractor()
+            except ValueError as exc:
+                exit_with(EXIT_INVALID_INPUT, f"[red]error[/red]: {exc}")
+            options["extractors"] = default_extractors(pack_id) + [extractor]
         verifier = backend["verifier_factory"](**options)
     else:
         verifier = ComplianceVerifier()
