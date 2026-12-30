@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "regulog-integrations"
 version = "0.3.0"
-description = "Framework adapters for regulog — LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, PydanticAI, Google ADK, and Claude Agent SDK bindings around the verification kernel"
+description = "Framework adapters for regulog — LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, PydanticAI, Google ADK, Claude Agent SDK and MCP client middleware around the verification kernel"
 authors = [{ name = "Esploro Group", email = "contact@esploro.group" }]
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
@@ -20,6 +20,7 @@ keywords = [
     "pydantic-ai",
     "google-adk",
     "claude",
+    "mcp",
     "agents",
 ]
 classifiers = [
@@ -72,6 +73,9 @@ agent-framework = [
 ]
 adk = [
     "google-adk>=2; python_version >= '3.11'",
+]
+mcp-client = [
+    "mcp>=2.4,<3; python_version >= '3.11'",
 ]
 all = [
     "google-adk>=2; python_version >= '3.11'",

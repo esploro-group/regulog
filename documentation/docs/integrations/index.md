@@ -12,7 +12,9 @@ ML dependencies. Add `--extra search` to the same command for the bundled
 retrieval tools and workflows, or supply your own `search_tool`.
 See [installation options](../getting-started/installation.md) for separate environments.
 
-regulog ships adapters for eight Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
+regulog ships adapters for nine Python agent frameworks and the MCP Python SDK v2
+client. Pick the framework you already use; regulog slots in as a tool, a graph node,
+a hook, or a guard around the action itself.
 
 | Framework | Install | Adapter doc |
 | --- | --- | --- |
@@ -24,6 +26,7 @@ regulog ships adapters for eight Python agent frameworks. Pick the framework you
 | **Claude Agent SDK** | `uv sync --frozen --package regulog-integrations --extra claude` (Python 3.10+) | [Claude Agent SDK →](claude-sdk.md) |
 | **PydanticAI** | `uv sync --frozen --package regulog-integrations --extra pydantic-ai` (Python 3.10+) | [PydanticAI →](pydantic-ai.md) |
 | **Google ADK** | `uv sync --frozen --package regulog-integrations --extra adk` (Python 3.11+) | [Google ADK →](adk.md) |
+| **MCP Python SDK v2 Client** | `uv sync --frozen --package regulog-integrations --extra mcp-client` | [MCP Python SDK v2 Client →](mcp-client.md) |
 
 To use regulog *from* a coding agent such as Claude Code or Codex (ask it to check a draft, rather than wiring regulog into your own agent), see [Coding agents](agent-harnesses.md).
 
@@ -73,6 +76,7 @@ print(place_order("Bitcoin", 50000))  # not placed: BLOCKED, [COBS_22_2_1R], Pro
 
 In the Claude Agent SDK the same check runs as a `PreToolUse` hook (`RegulogToolGuard`), which denies the tool call before the CLI runs it.
 In Google ADK it runs as a plugin (`RegulogAdkPlugin`) on the app's `before_tool_callback`.
+In the MCP Python SDK v2 `Client` it runs as client middleware (`RegulogMcpClientMiddleware`), which refuses a `tools/call` before the request leaves the process.
 In PydanticAI, `RegulogOutputGuard` is the same check as an output validator: a final
 recommendation the model returns without calling an action tool is still checked before
 the run ends.

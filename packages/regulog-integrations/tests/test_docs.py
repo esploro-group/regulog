@@ -33,6 +33,7 @@ DOCS = {
     "documentation/docs/integrations/agent-framework.md": ["agent_framework"],
     "documentation/docs/integrations/langchain.md": ["langchain"],
     "documentation/docs/integrations/langgraph.md": ["langgraph"],
+    "documentation/docs/integrations/mcp-client.md": ["mcp.server.mcpserver"],
     "documentation/docs/integrations/crewai.md": ["crewai"],
     "documentation/docs/integrations/autogen.md": ["autogen_agentchat", "autogen_ext"],
     "documentation/docs/integrations/claude-sdk.md": ["claude_agent_sdk"],

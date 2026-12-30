@@ -9,6 +9,7 @@ Provides adapters for major Python agent frameworks:
 - PydanticAI (``regulog_integrations.pydantic_ai``)
 - Claude Agent SDK (``regulog_integrations.claude_sdk``)
 - Google ADK (``regulog_integrations.adk``)
+- MCP Python SDK v2 client middleware (``regulog_integrations.mcp_client``)
 
 Each submodule is imported lazily so missing optional dependencies do not
 break top-level imports of this package.
@@ -67,6 +68,15 @@ try:
     if _adk.ADK_AVAILABLE:
         from regulog_integrations.adk import RegulogAdkPlugin  # noqa: F401
         __all__.append("RegulogAdkPlugin")
+except ImportError:
+    pass
+
+try:
+    from regulog_integrations import mcp_client as _mcp_client
+    __all__.append("mcp_client")
+    if _mcp_client.MCP_CLIENT_AVAILABLE:
+        from regulog_integrations.mcp_client import RegulogMcpClientMiddleware  # noqa: F401
+        __all__.append("RegulogMcpClientMiddleware")
 except ImportError:
     pass
 

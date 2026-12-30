@@ -5,6 +5,7 @@ All notable changes to `regulog-integrations` are recorded here. Format: [Keep a
 ## [Unreleased]
 
 ### Added
+- **MCP client middleware** (regulog_integrations.mcp_client): RegulogMcpClientMiddleware checks every tools/call an agent sends through the official MCP Python SDK v2 Client and writes a proof record per call (#129). New `mcp-client` extra pins `mcp>=2.3,<3`.
 - Google ADK adapter: `RegulogAdkPlugin` checks each tool call with regulog before it runs (#79).
 - CrewAI: `RegulogToolCallHook`, a before-tool-call hook that blocks any tool call regulog does not release, failing closed on errors (#83).
 - PydanticAI adapter: `RegulogComplianceTool` and `RegulogRegulationRetriever` as typed PydanticAI `Tool`s, `RegulogOutputGuard` as an output validator (raises `ModelRetry` unless regulog releases the output, and fails closed), and `compliance_tools()`. Guarded actions use `ComplianceGate.guard`, which keeps the function's typed schema. New `pydantic-ai` extra (Python 3.10+), offline end-to-end tests with `FunctionModel`, and a docs page. Fixes #33.
