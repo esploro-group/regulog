@@ -121,3 +121,24 @@ def test_bundled_corpus_matches_examples_copy():
     bundled = json.loads((DATA_DIR / "fca_conduct_sample.json").read_text())
     example = json.loads((REPO / "examples/data/fca_sample_regulations.json").read_text())
     assert bundled == example
+
+
+@pytest.mark.parametrize("model", [None, "  "])
+@pytest.mark.parametrize("key", [None, "dummy"])
+def test_local_tour_needs_model_before_client_creation(monkeypatch, model, key):
+    from regulog_core.samples import tour
+
+    def unexpected_check():
+        pytest.fail("Validate the model before checking optional dependencies")
+
+    monkeypatch.setattr(tour, "llm_available", unexpected_check)
+
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:11434/v1")
+    for name, value in [("OPENAI_API_KEY", key), ("REGULOG_LLM_MODEL", model)]:
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    result = tour._ingest_with_llm([])
+    assert result["ran"] is False
+    assert "REGULOG_LLM_MODEL" in result["reason"]

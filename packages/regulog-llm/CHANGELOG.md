@@ -5,6 +5,7 @@ All notable changes to `regulog-llm` are recorded here. Format: [Keep a Changelo
 ## [Unreleased]
 
 ### Fixed
+- The package overview now describes local and hosted Ollama and opt-in mock mode. (#126)
 - Ollama now uses explicit mock mode and reports connection or credential errors. Local OpenAI-compatible proof generation accepts a configured model without a key. (#96)
 - Proof generation raises `ModelRefused` with the refusal text and `ModelResponseError` for unusable replies, preserves provider exception types, and accepts responses without usage data (#98).
 

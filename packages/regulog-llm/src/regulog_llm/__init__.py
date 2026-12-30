@@ -7,8 +7,8 @@ plug into the verification kernel:
   driven dual-engine (Datalog + Squirrel) proof generation that satisfies
   the :class:`regulog_runtime.LLMProofGenerator` contract.
 * :class:`regulog_llm.ollama.OllamaAdapter`,
-  :class:`regulog_llm.ollama.OllamaMessage` — Ollama Cloud chat + tool
-  calling with a built-in mock mode for demos.
+  :class:`regulog_llm.ollama.OllamaMessage` — Local and hosted Ollama chat + tool
+  calling with an opt-in mock mode for demos.
 * :class:`regulog_llm.prompts.CompliancePromptBuilder` — structured prompt
   templates for dual-engine compliance code generation.
 

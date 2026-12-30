@@ -11,8 +11,10 @@ A daemon can route cloud models off-site. Do not use a cloud model for local wor
 | LLMFactExtractor | POST /v1/chat/completions, strict JSON Schema | Set OPENAI_BASE_URL including /v1 and REGULOG_LLM_MODEL. Verify extracted facts manually. |
 | OpenAIProofGenerator | POST /v1/chat/completions, plain chat | Set OPENAI_BASE_URL and pass the installed model explicitly. A successful chat does not establish that a proof is valid. |
 
-Local OpenAI-compatible clients require an explicit model name. For
-`regulog verify --llm-facts`, set REGULOG_LLM_MODEL to an installed model.
+Local OpenAI-compatible clients require an explicit model name. Set
+`REGULOG_LLM_MODEL` to an installed model for the ingestion tour in LLM mode
+and for `regulog verify --llm-facts`. The tour also checks for `OPENAI_API_KEY`
+before enabling LLM mode. Use only credentials intended for that server.
 
 Set REGULOG_LLM_MOCK=1 to request demo responses from OllamaAdapter or 0
 to require real calls. The constructor mock_mode takes precedence. Hosted Ollama
@@ -23,8 +25,10 @@ Neither failure enables demo responses.
 For compatibility, OllamaAdapter with only a key still targets ollama.com.
 Set the host explicitly before using a local token. OllamaChatJudge defaults
 to localhost. Use a full HTTP(S) URL with a port for both. Local clients
-ignore proxy environment settings and do not follow redirects. This does
-not control a server's own downstream routing.
+ignore proxy and CA bundle environment settings (including `SSL_CERT_FILE`
+and `REQUESTS_CA_BUNDLE`) and do not follow redirects. A local HTTPS
+server using a private CA needs a separate trust configuration.
+Client settings do not control how the server routes requests.
 
 Use a clean shell. Set OLLAMA_API_KEY or OPENAI_API_KEY only to a token meant
 for that server. With no key on a loopback or private IP URL the OpenAI SDK

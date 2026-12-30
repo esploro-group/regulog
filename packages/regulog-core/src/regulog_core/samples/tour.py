@@ -546,13 +546,17 @@ def ingest(text: Optional[str] = None, *, mode: str = "offline") -> Dict[str, An
 
 
 def _ingest_with_llm(rules: List[Dict[str, Any]]) -> Dict[str, Any]:
+    from regulog_core.model_endpoint import local_endpoint
+
+    model = os.environ.get("REGULOG_LLM_MODEL")
+    if local_endpoint(os.environ.get("OPENAI_BASE_URL", "")) and not (model or "").strip():
+        return {"ran": False, "reason": "Set REGULOG_LLM_MODEL for local LLM mode"}
     if not llm_available():
         return {"ran": False,
                 "reason": "set OPENAI_API_KEY and install regulog-llm[openai] to use LLM mode"}
     from regulog_llm.openai import OpenAIProofGenerator
     from regulog_runtime.proof_generator import ProofGenerationContext
 
-    model = os.environ.get("REGULOG_LLM_MODEL")
     generator = OpenAIProofGenerator(**({"model": model} if model else {}))
     context = ProofGenerationContext(
         scenario={"description": "Encode these extracted rules for a retail client check"},
