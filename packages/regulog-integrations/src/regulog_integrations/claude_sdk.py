@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 from regulog_core import ComplianceVerifier
 from regulog_integrations._search import SearchTool, default_search_tool
 
-from regulog_integrations.base import ComplianceGate, format_verdict, verify_payload
+from regulog_integrations.base import _UNSET, ComplianceGate, format_verdict, verify_payload
 
 try:
     from claude_agent_sdk import HookMatcher, create_sdk_mcp_server
@@ -187,10 +187,12 @@ class RegulogToolGuard:
         gate: Optional[ComplianceGate] = None,
         matcher: Optional[str] = None,
         describe: Optional[Callable[[str, Dict[str, Any]], str]] = None,
+        on_decision: Any = _UNSET,
     ):
         self.gate = gate or ComplianceGate()
         self.matcher = matcher
         self.describe = describe
+        self.on_decision = on_decision
 
     def _scenario(self, tool_name: str, tool_input: Dict[str, Any]) -> str:
         if self.describe is not None:
@@ -209,10 +211,14 @@ class RegulogToolGuard:
         try:
             scenario = self._scenario(tool_name, tool_input)
             profile = tool_input.get("client_profile") if isinstance(tool_input, dict) else None
-            payload = await self.gate.acheck(scenario, profile)
+            payload = await self.gate._acheck_with_sink(
+                scenario, profile, on_decision=self.on_decision,
+            )
         except Exception as exc:  # fail closed
             payload = {"compliant": False, "verdict": "escalated", "violations": [],
                        "escalation_reasons": [f"regulog guard error: {exc}"], "proof_id": None}
+            cb = self.gate.on_decision if self.on_decision is _UNSET else self.on_decision
+            await self.gate._emit_decision(cb, None, None, payload)
         if payload.get("compliant") and payload.get("verdict") == "released":
             return {"hookSpecificOutput": {
                 "hookEventName": "PreToolUse",

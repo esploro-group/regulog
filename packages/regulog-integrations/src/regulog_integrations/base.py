@@ -24,7 +24,14 @@ import inspect
 from abc import ABC, abstractmethod
 from typing import Any, Callable, Dict, List, Mapping, Optional, Union
 
-from regulog_core import ClientProfile, ComplianceVerifier
+from regulog_core import (
+    ClientProfile,
+    ComplianceVerifier,
+    content_hash_rule_pack,
+    make_proof_record,
+)
+
+_UNSET: Any = object()
 
 #: Keys a client-profile dict may carry; anything else is ignored.
 PROFILE_KEYS = ("knowledge_score", "liquid_assets", "age", "risk_tolerance", "is_retail")
@@ -98,6 +105,25 @@ def profile_from_dict(data: Optional[Union[Mapping[str, Any], ClientProfile]]) -
     return ClientProfile(**{k: data[k] for k in PROFILE_KEYS if k in data})
 
 
+async def _verify_raw(
+    verifier: ComplianceVerifier,
+    scenario: str,
+    client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
+    regulations: Optional[List[Any]] = None,
+) -> tuple[Dict[str, Any], Any, Any]:
+    """Run ``verifier`` and return ``(payload, resolved_profile, raw_result)``."""
+    if not isinstance(scenario, str) or not scenario.strip():
+        return error_payload("no scenario was given, so nothing could be checked"), client_profile, None
+    try:
+        profile = profile_from_dict(client_profile)
+        result = await verifier.verify(
+            scenario=scenario, client_profile=profile, regulations=regulations,
+        )
+        return result_payload(result), profile, result
+    except Exception as exc:  # fail closed on any verifier error
+        return error_payload(f"verification failed: {type(exc).__name__}: {exc}"), client_profile, None
+
+
 async def verify_payload(
     verifier: ComplianceVerifier,
     scenario: str,
@@ -109,16 +135,8 @@ async def verify_payload(
     A bad profile or an exception from the verifier (or its search tool)
     returns :func:`error_payload`: ``compliant=False``, ``verdict="escalated"``.
     """
-    if not isinstance(scenario, str) or not scenario.strip():
-        return error_payload("no scenario was given, so nothing could be checked")
-    try:
-        profile = profile_from_dict(client_profile)
-        result = await verifier.verify(
-            scenario=scenario, client_profile=profile, regulations=regulations,
-        )
-        return result_payload(result)
-    except Exception as exc:  # fail closed on any verifier error
-        return error_payload(f"verification failed: {type(exc).__name__}: {exc}")
+    payload, _, _ = await _verify_raw(verifier, scenario, client_profile, regulations)
+    return payload
 
 
 def format_verdict(payload: Mapping[str, Any]) -> str:
@@ -159,6 +177,43 @@ class ComplianceBlocked(Exception):
         self.payload = payload
 
 
+def _build_proof_record(
+    scenario: Any,
+    client_profile: Any,
+    payload: Mapping[str, Any],
+    *,
+    regulations: Optional[List[Any]] = None,
+    result: Any = None,
+) -> Dict[str, Any]:
+    """Build a JSON-serializable proof record for ``on_decision`` sinks."""
+    if result is not None and getattr(result, "carveout", None):
+        try:
+            from regulog_carveout.proof import make_record
+        except ImportError:
+            make_record = None
+        if make_record is not None:
+            return make_record(result, scenario=scenario)
+
+    if isinstance(client_profile, ClientProfile):
+        profile_data: Any = client_profile.to_dict()
+    elif isinstance(client_profile, Mapping):
+        profile_data = dict(client_profile)
+    else:
+        profile_data = client_profile
+
+    digests = (
+        {"regulations": content_hash_rule_pack(regulations=regulations)}
+        if regulations
+        else {}
+    )
+    return make_proof_record(
+        inputs={"scenario": scenario, "client_profile": profile_data},
+        verdict=dict(payload),
+        rule_pack_digests=digests,
+        proof_id=payload.get("proof_id"),
+    )
+
+
 class ComplianceGate:
     """Checks a proposed action with regulog before it runs.
 
@@ -190,6 +245,7 @@ class ComplianceGate:
         regulations: Optional[List[Any]] = None,
         client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
         on_block: str = "return",
+        on_decision: Optional[Callable[[Dict[str, Any]], Any]] = None,
     ):
         if on_block not in ("return", "raise"):
             raise ValueError("on_block must be 'return' or 'raise'")
@@ -197,7 +253,49 @@ class ComplianceGate:
         self.regulations = regulations
         self.client_profile = client_profile
         self.on_block = on_block
+        self.on_decision = on_decision
         self.decisions: List[Dict[str, Any]] = []
+
+    async def _emit_decision(
+        self,
+        callback: Optional[Callable[[Dict[str, Any]], Any]],
+        scenario: Any,
+        client_profile: Any,
+        payload: Dict[str, Any],
+        result: Any = None,
+    ) -> Dict[str, Any]:
+        if callback is None:
+            return payload
+        try:
+            record = _build_proof_record(
+                scenario,
+                client_profile,
+                payload,
+                regulations=self.regulations,
+                result=result,
+            )
+            ret = callback(record)
+            if inspect.isawaitable(ret):
+                await ret
+            return payload
+        except Exception as exc:  # fail closed on sink failure
+            return error_payload(f"decision sink failed: {type(exc).__name__}: {exc}")
+
+    async def _acheck_with_sink(
+        self,
+        scenario: str,
+        client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
+        *,
+        on_decision: Any = _UNSET,
+    ) -> Dict[str, Any]:
+        profile = self.client_profile if self.client_profile is not None else client_profile
+        payload, resolved_profile, result = await _verify_raw(
+            self.verifier, scenario, profile, self.regulations,
+        )
+        cb = self.on_decision if on_decision is _UNSET else on_decision
+        payload = await self._emit_decision(cb, scenario, resolved_profile, payload, result)
+        self.decisions.append({"scenario": scenario, **payload})
+        return payload
 
     async def acheck(
         self,
@@ -205,10 +303,7 @@ class ComplianceGate:
         client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
     ) -> Dict[str, Any]:
         """Verify ``scenario``; return the result dict (never raises)."""
-        profile = self.client_profile if self.client_profile is not None else client_profile
-        payload = await verify_payload(self.verifier, scenario, profile, self.regulations)
-        self.decisions.append({"scenario": scenario, **payload})
-        return payload
+        return await self._acheck_with_sink(scenario, client_profile)
 
     def check(
         self,
@@ -223,16 +318,22 @@ class ComplianceGate:
         func: Optional[Callable[..., Any]] = None,
         *,
         describe: Optional[Callable[..., str]] = None,
+        on_decision: Any = _UNSET,
     ) -> Any:
         """Wrap ``func`` so it only runs when regulog releases the call.
 
         ``describe`` receives the call's arguments and returns the scenario
         text to verify. Without it the call's ``scenario`` argument is used,
         or else ``"<func name>(<arguments>)"``.
+
+        ``on_decision(record)`` (or ``self.on_decision``) receives a proof
+        record once per decision, after verification and before ``func`` runs;
+        if it raises, the gate fails closed and blocks the call.
         """
         if func is None:
-            return lambda f: self.guard(f, describe=describe)
+            return lambda f: self.guard(f, describe=describe, on_decision=on_decision)
 
+        cb = self.on_decision if on_decision is _UNSET else on_decision
         sig = inspect.signature(func)
 
         def _scenario(args: tuple, kwargs: dict) -> tuple:
@@ -258,9 +359,10 @@ class ComplianceGate:
                 scenario, profile = _scenario(args, kwargs)
             except Exception as exc:  # fail closed
                 payload = error_payload(f"could not describe the action: {exc}")
+                payload = await self._emit_decision(cb, None, self.client_profile, payload)
                 self.decisions.append({"scenario": None, **payload})
                 return payload
-            return await self.acheck(scenario, profile)
+            return await self._acheck_with_sink(scenario, profile, on_decision=on_decision)
 
         if inspect.iscoroutinefunction(func):
             @functools.wraps(func)
