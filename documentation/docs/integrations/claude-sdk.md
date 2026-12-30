@@ -105,6 +105,14 @@ async for message in query(prompt="Can my client put £50,000 into Bitcoin?", op
 
 See [Reference → Agent SDK config](../reference/agent-sdk.md) for every option.
 
+## Runnable offline example
+
+See [`examples/finance/claude_sdk_order_gate.py`](https://github.com/esploro-group/regulog/blob/main/examples/finance/claude_sdk_order_gate.py) for a self-contained script that pulls `compliance_verify` from `RegulogMcpServer().get_tools()`, gates a stub `place_order` tool, blocks a retail crypto order while allowing an index-fund order, and verifies both proof records without an API key or network access:
+
+```bash
+uv run python examples/finance/claude_sdk_order_gate.py
+```
+
 ---
 
 ## Troubleshooting

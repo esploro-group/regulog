@@ -171,6 +171,7 @@ jobs:
           set +e; uv run python examples/finance/promotion_gate.py; rc=$?; set -e
           test "$rc" -eq 1
           uv run python examples/finance/langgraph_adviser.py | grep -q BLOCKED
+          uv run python examples/finance/claude_sdk_order_gate.py | grep -q BLOCKED
       - name: regulog-server boot smoke
         run: |
           uv run python -c "
