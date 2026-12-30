@@ -44,6 +44,7 @@ from regulog_core.provenance import (
     read_proof,
     record_sha256,
     verify_record,
+    verify_chain,
 )
 from regulog_core._registry import (
     RulePackUnavailable,
@@ -78,6 +79,7 @@ __all__ = [
     "read_proof",
     "record_sha256",
     "verify_record",
+    "verify_chain",
     # registry
     "discover_rule_packs",
     "discover_rule_pack_backends",

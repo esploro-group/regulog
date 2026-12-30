@@ -161,6 +161,262 @@ def verify_record(record: Mapping[str, Any]) -> Optional[bool]:
     return isinstance(claimed, str) and claimed == record_sha256(record)
 
 
+#: The ``prev_record_sha256`` of the first record in an unchained genesis.
+ZERO_RECORD_SHA256 = "0" * 64
+
+
+def verify_chain(
+    records: Sequence[Mapping[str, Any]],
+    *,
+    order_by: str | None = None,
+    genesis: str | None = None,
+) -> Dict[str, Any]:
+    """Verify a folder of proof records as a hash chain.
+
+    Records are ordered by ``order_by`` (``seq`` when every record carries it,
+    otherwise ``evaluated_at``; an explicit field must be present on every
+    record). Each record's own ``record_sha256`` is checked as with
+    :func:`verify_record`, then each ``prev_record_sha256`` must equal the
+    previous record's ``record_sha256``. The first record's link must be 64
+    zeros or ``genesis``.
+
+    The returned dict has ``status`` (``valid``, ``tampered`` or ``invalid``),
+    ``valid``, ``intact``, the sorted ``records`` with per-record ``status``
+    and ``reason``, ``summary`` counts, and the first bad record's details in
+    ``first_bad_record``/``bad_record`` (also flattened into ``reason``,
+    ``proof_id``, ``index`` and ``error``).
+    """
+    items = list(records)
+    chosen = order_by
+    if chosen is None:
+        chosen = "seq" if items and any("seq" in record for record in items) else "evaluated_at"
+
+    def _result(
+        *,
+        status: str,
+        ordered: list[dict[str, Any]],
+        reason: str | None = None,
+        error: str | None = None,
+    ) -> Dict[str, Any]:
+        summary = {"total": len(ordered), "valid": 0, "tampered": 0, "no_hash": 0, "invalid": 0}
+        for entry in ordered:
+            summary[entry["status"]] += 1
+        first_bad = next(
+            (entry for entry in ordered if entry["status"] in ("tampered", "invalid")), None
+        )
+        if reason is None and first_bad is not None:
+            reason = first_bad.get("reason")
+        if error is None and first_bad is not None:
+            error = first_bad.get("error")
+        return {
+            "status": status,
+            "valid": status == "valid",
+            "intact": True if status == "valid" else (False if status == "tampered" else None),
+            "order_by": chosen,
+            "genesis": genesis or ZERO_RECORD_SHA256,
+            "records": ordered,
+            "summary": summary,
+            "reason": reason,
+            "error": error,
+            "proof_id": first_bad.get("proof_id") if first_bad else None,
+            "index": first_bad.get("index") if first_bad else None,
+            "first_bad_record": first_bad,
+            "bad_record": first_bad,
+        }
+
+    if not items:
+        return _result(status="invalid", ordered=[], reason="no records", error="no records")
+
+    # Validate the shape and ordering fields before sorting.
+    prepared: list[tuple[Any, int, Mapping[str, Any], str | None]] = []
+    bad_entries: list[dict[str, Any]] = []
+    missing_links = [
+        rec_index
+        for rec_index, item in enumerate(items)
+        if not isinstance(item, Mapping) or "prev_record_sha256" not in item
+    ]
+    for index, record in enumerate(items):
+        entry = {
+            "proof_id": record.get("proof_id") if isinstance(record, Mapping) else None,
+            "input_index": index,
+            "stored_record_sha256": (
+                record.get(RECORD_HASH_FIELD) if isinstance(record, Mapping) else None
+            ),
+            "computed_record_sha256": (
+                record_sha256(record) if isinstance(record, Mapping) else None
+            ),
+            "prev_record_sha256": (
+                record.get("prev_record_sha256") if isinstance(record, Mapping) else None
+            ),
+            "status": "invalid",
+            "reason": None,
+            "error": None,
+        }
+        if not isinstance(record, Mapping):
+            entry["error"] = f"record {index} is not a JSON object"
+            bad_entries.append(entry)
+            continue
+        if missing_links:
+            missing = missing_links[0]
+            missing_record = items[missing] if isinstance(items[missing], Mapping) else {}
+            bad_entries.append(
+                {
+                    **entry,
+                    "proof_id": missing_record.get("proof_id"),
+                    "input_index": missing,
+                    "error": (
+                        f"record {missing} ({missing_record.get('proof_id')}) has no "
+                        "prev_record_sha256; --chain requires a hash chain"
+                    ),
+                    "reason": "missing prev_record_sha256",
+                }
+            )
+            break
+        if chosen not in record:
+            entry["error"] = (
+                f"record {index} ({record.get('proof_id')}) has no {chosen!r} field to order by"
+            )
+            entry["reason"] = f"missing order field {chosen}"
+            bad_entries.append(entry)
+            continue
+        if record.get(chosen) is None:
+            entry["error"] = (
+                f"record {index} ({record.get('proof_id')}) has no {chosen!r} value to order by"
+            )
+            entry["reason"] = f"missing order field {chosen}"
+            bad_entries.append(entry)
+            continue
+        prepared.append((record.get(chosen), index, record, None))
+
+    if bad_entries:
+        first = bad_entries[0]
+        missing = [
+            {
+                "index": i,
+                "proof_id": (items[i].get("proof_id") if isinstance(items[i], Mapping) else None),
+                "input_index": i,
+                "stored_record_sha256": (
+                    items[i].get(RECORD_HASH_FIELD) if isinstance(items[i], Mapping) else None
+                ),
+                "computed_record_sha256": (
+                    record_sha256(items[i]) if isinstance(items[i], Mapping) else None
+                ),
+                "prev_record_sha256": (
+                    items[i].get("prev_record_sha256") if isinstance(items[i], Mapping) else None
+                ),
+                "status": "invalid",
+                "reason": first.get("reason"),
+                "error": first.get("error"),
+            }
+            for i in range(len(items))
+        ]
+        return _result(status="invalid", ordered=missing, error=first.get("error"))
+
+    try:
+        prepared.sort(key=lambda item: item[0])
+    except TypeError:
+        ordered = [
+            {
+                "index": sorted_index,
+                "input_index": original_index,
+                "proof_id": record.get("proof_id"),
+                "stored_record_sha256": record.get(RECORD_HASH_FIELD),
+                "computed_record_sha256": record_sha256(record),
+                "prev_record_sha256": record.get("prev_record_sha256"),
+                "status": "invalid",
+                "reason": f"cannot order by {chosen}",
+                "error": f"records cannot be ordered by {chosen}: mixed value types",
+            }
+            for sorted_index, (_, original_index, record, _) in enumerate(prepared)
+        ]
+        return _result(status="invalid", ordered=ordered, reason=f"cannot order by {chosen}")
+
+    hashes: dict[str, list[int]] = {}
+    for sorted_index, (_, _, record, _) in enumerate(prepared):
+        digest = record.get(RECORD_HASH_FIELD)
+        if isinstance(digest, str):
+            hashes.setdefault(digest, []).append(sorted_index)
+
+    ordered: list[dict[str, Any]] = []
+    for sorted_index, (_, original_index, record, _) in enumerate(prepared):
+        stored = record.get(RECORD_HASH_FIELD)
+        computed = record_sha256(record)
+        prev = record.get("prev_record_sha256")
+        own = verify_record(record)
+        entry: dict[str, Any] = {
+            "index": sorted_index,
+            "input_index": original_index,
+            "proof_id": record.get("proof_id"),
+            "stored_record_sha256": stored,
+            "computed_record_sha256": computed,
+            "prev_record_sha256": prev,
+            "status": "valid",
+            "reason": None,
+            "error": None,
+        }
+        if own is False:
+            entry["status"] = "tampered"
+            entry["reason"] = "edited"
+            entry["error"] = (
+                f"record {sorted_index} ({entry['proof_id']}) edited: record_sha256 "
+                f"{stored} does not match computed {computed}"
+            )
+        elif not isinstance(prev, str):
+            entry["status"] = "invalid"
+            entry["reason"] = "missing prev_record_sha256"
+            entry["error"] = (
+                f"record {sorted_index} ({entry['proof_id']}) prev_record_sha256 is not a string"
+            )
+        elif sorted_index == 0:
+            if prev != ZERO_RECORD_SHA256 and prev != genesis:
+                if prev in hashes:
+                    entry["status"] = "tampered"
+                    entry["reason"] = "out of order"
+                    entry["error"] = (
+                        f"record {sorted_index} ({entry['proof_id']}) out of order: "
+                        "prev_record_sha256 points to another record in the folder"
+                    )
+                else:
+                    expected = genesis or ZERO_RECORD_SHA256
+                    entry["status"] = "tampered"
+                    entry["reason"] = "genesis mismatch"
+                    entry["error"] = (
+                        f"record {sorted_index} ({entry['proof_id']}) genesis mismatch: "
+                        f"prev_record_sha256 {prev} is not {ZERO_RECORD_SHA256} or {expected}"
+                    )
+        else:
+            previous = ordered[-1]
+            expected_prev = previous["stored_record_sha256"]
+            if prev != expected_prev:
+                if prev in hashes:
+                    entry["status"] = "tampered"
+                    entry["reason"] = "out of order"
+                    entry["error"] = (
+                        f"record {sorted_index} ({entry['proof_id']}) out of order: "
+                        "prev_record_sha256 points to another record in the folder"
+                    )
+                else:
+                    entry["status"] = "tampered"
+                    entry["reason"] = "missing link"
+                    entry["error"] = (
+                        f"record {sorted_index} ({entry['proof_id']}) missing link: "
+                        f"prev_record_sha256 {prev} does not match previous record "
+                        f"({previous['proof_id']}) {expected_prev}"
+                    )
+        if entry["status"] == "valid" and own is None:
+            entry["status"] = "no_hash"
+            entry["reason"] = "no_hash"
+        ordered.append(entry)
+
+    if any(entry["status"] == "tampered" for entry in ordered):
+        status = "tampered"
+    elif any(entry["status"] == "invalid" for entry in ordered):
+        status = "invalid"
+    else:
+        status = "valid"
+    return _result(status=status, ordered=ordered)
+
+
 def write_proof(record: Dict[str, Any], directory: Path | str) -> Path:
     """Persist a proof record as ``<proof_id>.json`` in ``directory``.
 
@@ -197,4 +453,6 @@ __all__ = [
     "canonical_json",
     "record_sha256",
     "verify_record",
+    "verify_chain",
+    "ZERO_RECORD_SHA256",
 ]

@@ -1,0 +1,21 @@
+{
+  "proof_id": "MPL-rewritten-fixture-escapes",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-29T12:00:00.000000+00:00",
+  "inputs": {
+    "backslash": "C:\\path\\to",
+    "controls": "\n\r\t\b\f",
+    "key\nwith\tescapes\"": "value\\",
+    "nul_and_unit_sep": "\u0000\u0001\u001f",
+    "quote": "say \"hi\"",
+    "slash": "a/b</script>"
+  },
+  "verdict": {
+    "message": "line1\nline2",
+    "tab\tkey": "\u0007"
+  },
+  "rule_pack_digests": {
+    "pack": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "record_sha256": "e125f530b85a3525920093dfe287a2c4a2a3be3ace2a9659521537ac85ab7bf6"
+}

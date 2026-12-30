@@ -9,6 +9,9 @@ has been published to PyPI or crates.io yet.
 
 ## [Unreleased]
 
+### Added
+- **verify-record --chain**: checks that a folder of proof records links by prev_record_sha256, so a deleted or reordered record is caught (first producer: voicegate) (esploro-group/voicegate#27)
+
 ### Fixed
 - Framework adapter result dicts preserve backend evidence extensions, including carveout decision IDs and fact provenance for released verdicts, without changing built-in verifier payloads (#59).
 

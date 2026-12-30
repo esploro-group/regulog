@@ -5,6 +5,7 @@ All notable changes to `regulog-core` are recorded here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- `verify_chain(records, *, order_by, genesis=None)` checks records ordered by `seq` (or `evaluated_at`, or the field named by `order_by`) link through `prev_record_sha256`, starting at 64 zeros or `genesis`; it reports `valid`, `tampered` (edited, missing link, out of order, genesis mismatch) or `invalid`, naming the first bad record. Exported from `regulog_core`. (#133)
 - `write_proof` adds `record_sha256` to each proof record: the SHA-256 of its canonical JSON (sorted keys, no whitespace, UTF-8) without that field. `verify_record(record)` returns `True` (intact), `False` (edited) or `None` (no hash: written before this change); `record_sha256(record)` computes the hash. `proof_id` is unchanged. (#92)
 
 ### Fixed

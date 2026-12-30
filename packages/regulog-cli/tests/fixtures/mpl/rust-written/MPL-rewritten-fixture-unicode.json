@@ -1,0 +1,33 @@
+{
+  "proof_id": "MPL-rewritten-fixture-unicode",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-29T12:00:00.000000+00:00",
+  "inputs": {
+    "city": "Zürich",
+    "combining": "é vs é",
+    "del_and_bom": "xy﻿z",
+    "emoji": "😀 and 🇬🇧",
+    "jp": "日本語のテキスト",
+    "keys": {
+      "10": 7,
+      "9": 8,
+      "Z": 5,
+      "a": 6,
+      "e": 2,
+      "é": 1,
+      "￿": 3,
+      "𝔸": 4
+    },
+    "line_sep": "a b c",
+    "rtl": "مرحبا"
+  },
+  "verdict": {
+    "note": "Überprüfung bestanden",
+    "status": "COMPLIANT"
+  },
+  "rule_pack_digests": {
+    "UK": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "ÉU": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "record_sha256": "682382bf2e8b5597f61638a8681ee357357cecbc28d3caec0cd3af6acd084187"
+}

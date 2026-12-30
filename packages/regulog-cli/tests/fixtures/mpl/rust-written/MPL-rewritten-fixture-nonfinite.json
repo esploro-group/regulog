@@ -1,0 +1,17 @@
+{
+  "proof_id": "MPL-rewritten-fixture-nonfinite",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-29T12:00:00.000000+00:00",
+  "inputs": {
+    "values": [
+      NaN,
+      Infinity,
+      -Infinity
+    ]
+  },
+  "verdict": {
+    "ok": false
+  },
+  "rule_pack_digests": {},
+  "record_sha256": "8f01cd59c01e698fb45799d160edb6081cbd024c4289022aae42e9f4caeaf5b6"
+}

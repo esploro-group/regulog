@@ -1,0 +1,70 @@
+{
+  "proof_id": "MPL-rewritten-fixture-nested",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-29T12:00:00.000000+00:00",
+  "inputs": {
+    "bools": [
+      true,
+      false,
+      null
+    ],
+    "deep": {
+      "a": {
+        "b": {
+          "c": {
+            "d": [
+              1,
+              [
+                2,
+                [
+                  3,
+                  {
+                    "e": null
+                  }
+                ]
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "empty_list": [],
+    "empty_obj": {},
+    "list_of_empties": [
+      [],
+      {},
+      [
+        []
+      ],
+      [
+        {}
+      ]
+    ],
+    "mixed": [
+      {
+        "a": [
+          {
+            "b": {},
+            "y": []
+          }
+        ],
+        "z": 1
+      }
+    ]
+  },
+  "verdict": {
+    "regimes": {
+      "UK": {
+        "citations": [
+          {
+            "source": "COBS 4.12A",
+            "steps": []
+          }
+        ],
+        "violations": []
+      }
+    }
+  },
+  "rule_pack_digests": {},
+  "record_sha256": "c04a2dcd0b4ca0a4441a3b5a22e31b1ad10d9d09753571f0cbade55161ba7fdd"
+}

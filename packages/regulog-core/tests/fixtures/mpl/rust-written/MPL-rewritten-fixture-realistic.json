@@ -1,0 +1,49 @@
+{
+  "proof_id": "MPL-rewritten-fixture-realistic",
+  "regulog_version": "0.3.0",
+  "evaluated_at": "2026-12-29T12:00:00.000000+00:00",
+  "inputs": {
+    "client": {
+      "categorisation": "restricted",
+      "id": "C-42",
+      "jurisdiction": "UK"
+    },
+    "investment": {
+      "amount_gbp": 2500.5,
+      "asset": "BTC"
+    },
+    "promotion": {
+      "channel": "social",
+      "id": "PROMO-001",
+      "text": "Invest in £BTC now — 10% bonus!"
+    }
+  },
+  "verdict": {
+    "compliant": false,
+    "derivation": [
+      [
+        "violation",
+        [
+          "PROMO-001",
+          "risk_warning_missing"
+        ]
+      ]
+    ],
+    "violations": [
+      {
+        "citation": "COBS 4.12A.36R",
+        "rule": "risk_warning_missing",
+        "severity": "high"
+      },
+      {
+        "citation": "COBS 4.12A.18R",
+        "rule": "incentive_prohibited",
+        "severity": "high"
+      }
+    ]
+  },
+  "rule_pack_digests": {
+    "UK": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "record_sha256": "bb9639ee4e308bef554f90a053e9fb7218030c872800d2c5309d19fce684cbb1"
+}

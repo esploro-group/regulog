@@ -156,3 +156,162 @@ def test_single_mpl_file_keeps_original_output(runner):
         "stored_record_sha256": digest,
         "computed_record_sha256": digest,
     })
+
+
+RUST_WRITTEN = MPL / "rust-written"
+
+
+def _write_chain(directory: Path, count: int = 5, with_seq: bool = True) -> list[Path]:
+    from regulog_core import make_proof_record, read_proof, write_proof
+    from regulog_core.provenance import ZERO_RECORD_SHA256
+
+    directory.mkdir(parents=True, exist_ok=True)
+    paths = []
+    prev = ZERO_RECORD_SHA256
+    for i in range(count):
+        record = make_proof_record(
+            inputs={"i": i},
+            verdict={"ok": True},
+            rule_pack_digests={"p": "a" * 64},
+            proof_id=f"CHAIN-{i + 1}",
+        )
+        if with_seq:
+            record["seq"] = i + 1
+        record["evaluated_at"] = "2026-01-01T00:00:00+00:00"
+        record["prev_record_sha256"] = prev
+        path = write_proof(record, directory)
+        stored = read_proof(path)
+        paths.append(path)
+        prev = stored["record_sha256"]
+    return paths
+
+
+def _chain(runner: CliRunner, directory: Path, *args: str) -> tuple[int, dict]:
+    result = runner.invoke(app, ["verify-record", str(directory), "--chain", "--json", *args])
+    return result.exit_code, json.loads(result.stdout)
+
+
+def test_chain_valid(runner, tmp_path):
+    _write_chain(tmp_path)
+    code, payload = _chain(runner, tmp_path)
+    assert code == 0
+    assert payload["status"] == "valid"
+    assert payload["valid"] is True
+    assert payload["summary"]["valid"] == 5
+    assert [r["file"] for r in payload["records"]] == [f"CHAIN-{i}.json" for i in range(1, 6)]
+
+
+def test_chain_text_valid(runner, tmp_path):
+    _write_chain(tmp_path)
+    result = runner.invoke(app, ["verify-record", str(tmp_path), "--chain"])
+    assert result.exit_code == 0
+    assert "valid" in result.stdout
+
+
+def test_chain_deleting_third_names_next_record(runner, tmp_path):
+    paths = _write_chain(tmp_path)
+    paths[2].unlink()
+    code, payload = _chain(runner, tmp_path)
+    assert code == 1
+    assert payload["status"] == "tampered"
+    assert payload["reason"] == "missing link"
+    assert payload["first_bad_record"]["file"] == "CHAIN-4.json"
+    assert payload["first_bad_record"]["proof_id"] == "CHAIN-4"
+    result = runner.invoke(app, ["verify-record", str(tmp_path), "--chain"])
+    assert result.exit_code == 1
+    assert "CHAIN-4.json" in result.stdout
+    assert "missing link" in result.stdout
+
+
+def test_chain_edited_record_is_named(runner, tmp_path):
+    paths = _write_chain(tmp_path)
+    record = json.loads(paths[2].read_text())
+    record["verdict"]["ok"] = False
+    paths[2].write_text(json.dumps(record))
+    code, payload = _chain(runner, tmp_path)
+    assert code == 1
+    assert payload["reason"] == "edited"
+    assert payload["file"] == "CHAIN-3.json"
+    assert payload["first_bad_record"]["proof_id"] == "CHAIN-3"
+
+
+def test_chain_swapping_two_files_is_out_of_order(runner, tmp_path):
+    _write_chain(tmp_path, with_seq=False)
+    paths = sorted(tmp_path.glob("*.json"))
+    a, b = paths[1], paths[2]
+    old = b.read_bytes()
+    b.write_bytes(a.read_bytes())
+    a.write_bytes(old)
+    code, payload = _chain(runner, tmp_path)
+    assert code == 1
+    assert payload["status"] == "tampered"
+    assert payload["reason"] == "out of order"
+    assert payload["file"] in {"CHAIN-2.json", "CHAIN-3.json"}
+
+
+def test_chain_genesis_mismatch_and_custom_genesis(runner, tmp_path):
+    from regulog_core import make_proof_record, read_proof, write_proof
+
+    record = make_proof_record(
+        inputs={}, verdict={}, rule_pack_digests={}, proof_id="CUSTOM-1"
+    )
+    record["seq"] = 1
+    record["prev_record_sha256"] = "f" * 64
+    path = write_proof(record, tmp_path)
+    assert path.exists()
+    code, payload = _chain(runner, tmp_path)
+    assert code == 1
+    assert payload["reason"] == "genesis mismatch"
+    code, payload = _chain(runner, tmp_path, "--genesis", "f" * 64)
+    assert code == 0
+    assert payload["status"] == "valid"
+
+
+def test_chain_missing_prev_is_invalid_not_skipped(runner, tmp_path):
+    _write_chain(tmp_path, count=2)
+    path = tmp_path / "CHAIN-2.json"
+    record = json.loads(path.read_text())
+    del record["prev_record_sha256"]
+    from regulog_core import write_proof
+    write_proof(record, tmp_path)
+    code, payload = _chain(runner, tmp_path)
+    assert code == 2
+    assert payload["status"] == "invalid"
+    assert "CHAIN-2" in payload["error"]
+
+
+def test_chain_order_by_option(runner, tmp_path):
+    _write_chain(tmp_path, count=3)
+    code, payload = _chain(runner, tmp_path, "--order-by", "seq")
+    assert code == 0
+    assert payload["order_by"] == "seq"
+    code, payload = _chain(runner, tmp_path, "--order-by", "missing")
+    assert code == 2
+    assert payload["status"] == "invalid"
+
+
+def test_chain_invalid_json_exits_2(runner, tmp_path):
+    _write_chain(tmp_path, count=2)
+    (tmp_path / "bad.json").write_text("{")
+    result = runner.invoke(app, ["verify-record", str(tmp_path), "--chain", "--json"])
+    assert result.exit_code == 2
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "invalid"
+    assert payload["file"] == "bad.json"
+
+
+def test_chain_on_mpl_rust_written_fixtures(runner, tmp_path):
+    from regulog_core import read_proof, write_proof
+    from regulog_core.provenance import ZERO_RECORD_SHA256
+
+    chain_dir = tmp_path / "chain"
+    prev = ZERO_RECORD_SHA256
+    for i, source in enumerate(sorted(RUST_WRITTEN.glob("*.json"))):
+        record = json.loads(source.read_text())
+        record["seq"] = i + 1
+        record["prev_record_sha256"] = prev
+        stored = read_proof(write_proof(record, chain_dir))
+        prev = stored["record_sha256"]
+    code, payload = _chain(runner, chain_dir, "--order-by", "seq")
+    assert code == 0
+    assert payload["summary"]["valid"] == 7
