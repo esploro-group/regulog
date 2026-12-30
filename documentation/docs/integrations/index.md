@@ -122,6 +122,30 @@ verdict text is unchanged. Carveout packs are drafts with no legal review.
 
 ---
 
+## Decision sink (`on_decision`)
+
+Pass `on_decision(record)` to `ComplianceGate`, `gate.guard(...)`, or `RegulogToolGuard` to stream every decision to an audit store as it happens. The callback (sync or async) runs once per decision, after verification and before the guarded function or tool executes, with a proof record built by `make_proof_record` (or `regulog_carveout.proof.make_record` for carveout results). A per-guard `on_decision` overrides the gate's callback without firing twice.
+
+```python
+records = []
+audited_gate = ComplianceGate(
+    regulations=rules,
+    client_profile={"knowledge_score": 4, "is_retail": True},
+    on_decision=records.append,
+)
+
+@audited_gate.guard(describe=lambda product, amount: f"Buy £{amount:,} of {product}")
+def place_audited_order(product: str, amount: int) -> str:
+    return f"order placed: {product} x {amount}"
+
+place_audited_order("a global equity index fund", 15000)
+print(records[-1]["proof_id"], records[-1]["verdict"]["verdict"])
+```
+
+If `on_decision` raises, the gate fails closed: it escalates (`verdict="escalated"`, `compliant=False`) and blocks the call, and records that escalation on `ComplianceGate.decisions[-1]`. Because the sink was invoked with the original proof record before raising, that sink (or an external store that accepted an earlier step inside it) may hold a `released` record for a call that never ran.
+
+---
+
 ## What no adapter does
 
 - Call an LLM during verification: the verification path is deterministic.

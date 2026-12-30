@@ -87,6 +87,8 @@ def test_sync_guard_sink_exception_fails_closed(regulations, book, e2e) -> None:
     assert "audit disk full" in out
     assert book.placed == []
     assert gate.decisions[-1]["compliant"] is False
+    assert gate.decisions[-1]["verdict"] == "escalated"
+    assert "decision sink failed" in gate.decisions[-1]["escalation_reasons"][0]
 
     raise_gate = ComplianceGate(
         regulations=regulations,
@@ -97,6 +99,8 @@ def test_sync_guard_sink_exception_fails_closed(regulations, book, e2e) -> None:
     with pytest.raises(ComplianceBlocked) as exc:
         raise_gate.guard(book.place_order, describe=e2e.describe_order)(**e2e.RELEASE)
     assert exc.value.payload["verdict"] == "escalated"
+    assert raise_gate.decisions[-1]["verdict"] == "escalated"
+    assert raise_gate.decisions[-1]["compliant"] is False
     assert book.placed == []
 
 
@@ -118,6 +122,8 @@ async def test_async_guard_sink_exception_fails_closed(regulations, e2e) -> None
     assert "ESCALATED" in out
     assert "sink unavailable" in out
     assert executed == []
+    assert gate.decisions[-1]["verdict"] == "escalated"
+    assert gate.decisions[-1]["compliant"] is False
 
 
 @pytest.mark.asyncio
@@ -153,8 +159,9 @@ async def test_claude_sdk_tool_guard_on_decision_and_fail_closed(regulations, e2
     def boom(_record: Dict[str, Any]) -> None:
         raise RuntimeError("audit chain down")
 
+    failing_gate = ComplianceGate(regulations=regulations, client_profile=e2e.EXPERIENCED)
     failing_guard = RegulogToolGuard(
-        gate=ComplianceGate(regulations=regulations, client_profile=e2e.EXPERIENCED),
+        gate=failing_gate,
         matcher="mcp__broker__place_order",
         describe=lambda name, args: e2e.describe_order(**args),
         on_decision=boom,
@@ -166,6 +173,8 @@ async def test_claude_sdk_tool_guard_on_decision_and_fail_closed(regulations, e2
     )
     assert failed["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert "audit chain down" in failed["hookSpecificOutput"]["permissionDecisionReason"]
+    assert failing_gate.decisions[-1]["verdict"] == "escalated"
+    assert failing_gate.decisions[-1]["compliant"] is False
 
 
 def test_carveout_result_dispatches_to_make_record(monkeypatch) -> None:
