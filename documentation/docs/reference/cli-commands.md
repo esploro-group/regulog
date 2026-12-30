@@ -109,7 +109,8 @@ A folder of records can be hash-chained: each record carries `prev_record_sha256
 previous record's `record_sha256`) and the first record starts at 64 zeros or the supplied
 `--genesis` hash. `--chain` orders records by `--order-by` (default `seq` when present,
 otherwise `evaluated_at`), checks each record's own hash as above, then checks every link.
-Records without `prev_record_sha256` are invalid input in chain mode, not skipped.
+Records without `prev_record_sha256` are invalid input in chain mode, not skipped, as are
+records without `record_sha256` and duplicate order values (reason `ambiguous order`).
 
 The status is `valid` (exit 0), `tampered` (exit 1, naming the first bad record and why:
 `edited`, `missing link`, `out of order` or `genesis mismatch`), or `invalid` (exit 2).

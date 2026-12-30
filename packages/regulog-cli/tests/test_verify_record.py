@@ -161,7 +161,9 @@ def test_single_mpl_file_keeps_original_output(runner):
 RUST_WRITTEN = MPL / "rust-written"
 
 
-def _write_chain(directory: Path, count: int = 5, with_seq: bool = True) -> list[Path]:
+def _write_chain(
+    directory: Path, count: int = 5, with_seq: bool = True, seqs: list[int] | None = None
+) -> list[Path]:
     from regulog_core import make_proof_record, read_proof, write_proof
     from regulog_core.provenance import ZERO_RECORD_SHA256
 
@@ -175,7 +177,9 @@ def _write_chain(directory: Path, count: int = 5, with_seq: bool = True) -> list
             rule_pack_digests={"p": "a" * 64},
             proof_id=f"CHAIN-{i + 1}",
         )
-        if with_seq:
+        if seqs is not None:
+            record["seq"] = seqs[i]
+        elif with_seq:
             record["seq"] = i + 1
         record["evaluated_at"] = "2026-01-01T00:00:00+00:00"
         record["prev_record_sha256"] = prev
@@ -235,18 +239,13 @@ def test_chain_edited_record_is_named(runner, tmp_path):
     assert payload["first_bad_record"]["proof_id"] == "CHAIN-3"
 
 
-def test_chain_swapping_two_files_is_out_of_order(runner, tmp_path):
-    _write_chain(tmp_path, with_seq=False)
-    paths = sorted(tmp_path.glob("*.json"))
-    a, b = paths[1], paths[2]
-    old = b.read_bytes()
-    b.write_bytes(a.read_bytes())
-    a.write_bytes(old)
+def test_chain_out_of_order_records_are_named(runner, tmp_path):
+    _write_chain(tmp_path, seqs=[1, 3, 2, 4, 5])
     code, payload = _chain(runner, tmp_path)
     assert code == 1
     assert payload["status"] == "tampered"
     assert payload["reason"] == "out of order"
-    assert payload["file"] in {"CHAIN-2.json", "CHAIN-3.json"}
+    assert payload["file"] == "CHAIN-3.json"
 
 
 def test_chain_genesis_mismatch_and_custom_genesis(runner, tmp_path):
@@ -265,6 +264,33 @@ def test_chain_genesis_mismatch_and_custom_genesis(runner, tmp_path):
     code, payload = _chain(runner, tmp_path, "--genesis", "f" * 64)
     assert code == 0
     assert payload["status"] == "valid"
+
+
+def test_chain_last_record_without_hash_is_invalid(runner, tmp_path):
+    paths = _write_chain(tmp_path, count=3)
+    last = paths[-1]
+    record = json.loads(last.read_text())
+    del record["record_sha256"]
+    last.write_text(json.dumps(record))
+    code, payload = _chain(runner, tmp_path)
+    assert code == 2
+    assert payload["status"] == "invalid"
+    assert payload["reason"] == "no record_sha256"
+    assert payload["file"] == "CHAIN-3.json"
+
+
+def test_chain_duplicate_order_values_are_ambiguous(runner, tmp_path):
+    paths = _write_chain(tmp_path, count=3)
+    record = json.loads(paths[1].read_text())
+    record["seq"] = 1
+    from regulog_core import write_proof
+    write_proof(record, tmp_path)
+    code, payload = _chain(runner, tmp_path)
+    assert code == 2
+    assert payload["status"] == "invalid"
+    assert payload["reason"] == "ambiguous order"
+    assert "CHAIN-1.json" in payload["error"]
+    assert "CHAIN-2.json" in payload["error"]
 
 
 def test_chain_missing_prev_is_invalid_not_skipped(runner, tmp_path):

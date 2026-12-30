@@ -244,6 +244,26 @@ class TestVerifyChain:
         assert bad["status"] == "tampered"
         assert bad["reason"] == "genesis mismatch"
 
+    def test_last_record_without_hash_is_invalid(self, tmp_path):
+        records = _chain(tmp_path, count=3)
+        del records[-1]["record_sha256"]
+        result = verify_chain(records, order_by="seq")
+        assert result["status"] == "invalid"
+        assert result["reason"] == "no record_sha256"
+        assert result["proof_id"] == "CHAIN-3"
+        assert "no record_sha256" in result["error"]
+
+    def test_duplicate_order_value_is_ambiguous(self, tmp_path):
+        records = _chain(tmp_path, count=3)
+        records[1]["seq"] = 0
+        result = verify_chain(records, order_by="seq")
+        assert result["status"] == "invalid"
+        assert result["reason"] == "ambiguous order"
+        assert "CHAIN-1" in result["error"] and "CHAIN-2" in result["error"]
+        assert [r["reason"] for r in result["records"]] == [
+            "ambiguous order", "ambiguous order", None,
+        ]
+
     def test_missing_prev_hash_is_invalid(self, tmp_path):
         records = _chain(tmp_path, count=3)
         del records[1]["prev_record_sha256"]
@@ -272,8 +292,9 @@ class TestVerifyChain:
         chain_dir = tmp_path / "chain"
         prev = ZERO_RECORD_SHA256
         chained = []
-        for source in sources:
+        for index, source in enumerate(sources):
             rec = copy.deepcopy(source)
+            rec["seq"] = index + 1
             rec["prev_record_sha256"] = prev
             stored = read_proof(write_proof(rec, chain_dir))
             chained.append(stored)

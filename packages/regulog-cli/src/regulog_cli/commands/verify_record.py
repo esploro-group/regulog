@@ -153,7 +153,6 @@ def _load_chain_records(
             "proof_id": None,
             "index": None,
             "first_bad_record": cli_records[0],
-            "bad_record": cli_records[0],
         }
         if json_output:
             print_json(payload)
@@ -193,6 +192,16 @@ def _verify_chain(
         bad_with_file = {"file": bad_file, **bad}
         if error_message is None:
             error_message = f"{bad_file}: {bad.get('reason') or bad.get('error')}"
+    if result.get("reason") == "ambiguous order":
+        ambiguous = [
+            record
+            for record in cli_records
+            if record.get("reason") == "ambiguous order"
+        ]
+        names = ", ".join(
+            f"{record['file']} ({record.get('proof_id')})" for record in ambiguous
+        )
+        error_message = f"ambiguous order: {names} share {result['order_by']!r}"
 
     payload = {
         "mode": "chain",
@@ -209,7 +218,6 @@ def _verify_chain(
         "proof_id": result.get("proof_id"),
         "index": result.get("index"),
         "first_bad_record": bad_with_file,
-        "bad_record": bad_with_file,
     }
 
     if json_output:

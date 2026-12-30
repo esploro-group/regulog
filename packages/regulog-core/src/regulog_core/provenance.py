@@ -173,18 +173,19 @@ def verify_chain(
 ) -> Dict[str, Any]:
     """Verify a folder of proof records as a hash chain.
 
-    Records are ordered by ``order_by`` (``seq`` when every record carries it,
+    Records are ordered by ``order_by`` (``seq`` when any record carries it,
     otherwise ``evaluated_at``; an explicit field must be present on every
-    record). Each record's own ``record_sha256`` is checked as with
-    :func:`verify_record`, then each ``prev_record_sha256`` must equal the
+    record). Each record's own ``record_sha256`` is required and checked as
+    with :func:`verify_record`, then each ``prev_record_sha256`` must equal the
     previous record's ``record_sha256``. The first record's link must be 64
-    zeros or ``genesis``.
+    zeros or ``genesis``. Duplicate order values are invalid input with reason
+    ``ambiguous order``.
 
     The returned dict has ``status`` (``valid``, ``tampered`` or ``invalid``),
     ``valid``, ``intact``, the sorted ``records`` with per-record ``status``
     and ``reason``, ``summary`` counts, and the first bad record's details in
-    ``first_bad_record``/``bad_record`` (also flattened into ``reason``,
-    ``proof_id``, ``index`` and ``error``).
+    ``first_bad_record`` (also flattened into ``reason``, ``proof_id``,
+    ``index`` and ``error``).
     """
     items = list(records)
     chosen = order_by
@@ -221,7 +222,6 @@ def verify_chain(
             "proof_id": first_bad.get("proof_id") if first_bad else None,
             "index": first_bad.get("index") if first_bad else None,
             "first_bad_record": first_bad,
-            "bad_record": first_bad,
         }
 
     if not items:
@@ -312,6 +312,47 @@ def verify_chain(
         ]
         return _result(status="invalid", ordered=missing, error=first.get("error"))
 
+    duplicate = None
+    for left in range(len(prepared)):
+        for right in range(left + 1, len(prepared)):
+            if prepared[left][0] == prepared[right][0]:
+                duplicate = (prepared[left], prepared[right])
+                break
+        if duplicate is not None:
+            break
+    if duplicate is not None:
+        left, right = duplicate
+        left_index, left_record = left[1], left[2]
+        right_index, right_record = right[1], right[2]
+        conflict_error = (
+            f"records {left_index} ({left_record.get('proof_id')}) and "
+            f"{right_index} ({right_record.get('proof_id')}) share {chosen!r} "
+            f"value {left[0]!r}; order is ambiguous"
+        )
+        conflict_indices = {left_index, right_index}
+        ordered = []
+        for position, (_, original_index, record, _) in enumerate(prepared):
+            conflict = original_index in conflict_indices
+            ordered.append(
+                {
+                    "index": position,
+                    "input_index": original_index,
+                    "proof_id": record.get("proof_id"),
+                    "stored_record_sha256": record.get(RECORD_HASH_FIELD),
+                    "computed_record_sha256": record_sha256(record),
+                    "prev_record_sha256": record.get("prev_record_sha256"),
+                    "status": "invalid" if conflict else "valid",
+                    "reason": "ambiguous order" if conflict else None,
+                    "error": conflict_error if conflict else None,
+                }
+            )
+        return _result(
+            status="invalid",
+            ordered=ordered,
+            reason="ambiguous order",
+            error=conflict_error,
+        )
+
     try:
         prepared.sort(key=lambda item: item[0])
     except TypeError:
@@ -361,6 +402,12 @@ def verify_chain(
                 f"record {sorted_index} ({entry['proof_id']}) edited: record_sha256 "
                 f"{stored} does not match computed {computed}"
             )
+        elif own is None:
+            entry["status"] = "invalid"
+            entry["reason"] = "no record_sha256"
+            entry["error"] = (
+                f"record {sorted_index} ({entry['proof_id']}) has no record_sha256"
+            )
         elif not isinstance(prev, str):
             entry["status"] = "invalid"
             entry["reason"] = "missing prev_record_sha256"
@@ -403,9 +450,6 @@ def verify_chain(
                         f"prev_record_sha256 {prev} does not match previous record "
                         f"({previous['proof_id']}) {expected_prev}"
                     )
-        if entry["status"] == "valid" and own is None:
-            entry["status"] = "no_hash"
-            entry["reason"] = "no_hash"
         ordered.append(entry)
 
     if any(entry["status"] == "tampered" for entry in ordered):
