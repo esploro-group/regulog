@@ -6,4 +6,4 @@ max_turns: 24
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-My CrewAI agent calls a plain Python function place_order(product, amount). I want that call stopped when a compliance rule says no, and a record of why. How do I add that?
+Quick question: my CrewAI agent calls a plain Python function place_order(product, amount). Which class wraps that function so a compliance rule can block the call before it runs?
