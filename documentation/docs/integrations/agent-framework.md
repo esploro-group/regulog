@@ -63,14 +63,27 @@ The middleware observes approval decisions without requesting them.
 - `audit.records` holds a proof per approval request ID, including rejections.
   Pass `proof_dir="proofs"` to the helper to also write one JSON file per
   decision. Replaying a request ID on the same audit instance adds no record.
-- Each proof contains the tool name, request ID, approval flag and SHA-256
-  digest of the UTF-8 argument JSON with sorted keys and compact separators.
-  The arguments themselves stay out of these proofs.
+- Each proof contains the tool name, request ID, the function call's
+  `call_id`, the session id, the active trace id, the approval flag and the
+  SHA-256 digest of the argument JSON. `call_id`, `session_id` and
+  `trace_id` are `null` when the framework gives none. The arguments
+  themselves stay out of these proofs.
+- `request_id` plus `call_id` identify the *decision*; the proof id
+  identifies one *record* of it. Call ids are reused across runs, so the
+  session id (and the trace id when the framework provides one) is what
+  joins an approval record to the right call after a restart.
+- The digest is named, not just computed: `arguments_canonical_form` is
+  `sha256/json-sorted-compact-utf8/v1` — SHA-256 over the UTF-8 bytes of the
+  argument JSON with sorted keys, compact separators and non-ASCII characters
+  kept as UTF-8. Re-serialize the arguments that way to re-derive
+  `arguments_sha256`; if the bytes ever change, the name changes with them.
 - `gate.decisions` holds the scenario and policy result. An approved call
-  also carries the approval request ID there. Use a custom `describe`
-  to select which fields appear in the scenario. Otherwise the guard uses
-  the string `scenario` argument or falls back to the tool name and JSON arguments.
-  Keep profiles on the gate when callers must not choose them.
+  also carries the approval there: `approved`, `request_id` and the same
+  `call_id` / `session_id` / `trace_id` as the audit record. Use a custom
+  `describe` to select which fields appear in the scenario. Otherwise the
+  guard uses the string `scenario` argument or falls back to the tool name
+  and JSON arguments. Keep profiles on the gate when callers must not
+  choose them.
 
 By default, the guard checks every function and returns the formatted
 verdict to the model on a block or a failed check. For a narrower scope,

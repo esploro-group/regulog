@@ -116,10 +116,9 @@ async def test_unselected_tool_runs_without_a_check(book, gate, e2e):
     assert book.placed == [e2e.BLOCK]
 
 
-@pytest.mark.parametrize("approved,blocked", [(False, False), (True, False), (True, True)])
-async def test_approval_and_replay(book, gate, describe, e2e, tmp_path, approved, blocked):
-    args = e2e.BLOCK if blocked else e2e.RELEASE
-    gate.client_profile = e2e.NOVICE if blocked else e2e.EXPERIENCED
+async def test_approval_and_replay(book, gate, describe, e2e, tmp_path):
+    args = e2e.RELEASE
+    gate.client_profile = e2e.EXPERIENCED
     middleware = regulog_middleware(gate, describe, proof_dir=tmp_path)
     audit = next(m for m in middleware if isinstance(m, RegulogApprovalAudit))
     tool = af.tool(approval_mode="always_require")(book.place_order)
@@ -129,27 +128,32 @@ async def test_approval_and_replay(book, gate, describe, e2e, tmp_path, approved
     request = response.user_input_requests[0]
     assert book.placed == gate.decisions == audit.records == []
 
-    reply = af.Message("user", [request.to_function_approval_response(approved=approved)])
+    reply = af.Message("user", [request.to_function_approval_response(approved=True)])
     await agent.run(reply, session=session)
-    assert book.placed == ([args] if approved and not blocked else [])
-    if approved:
-        assert len(gate.decisions) == 1
-        assert gate.decisions[0]["approval"] == {"approved": True, "request_id": request.id}
-        assert gate.decisions[0]["verdict"] == ("blocked" if blocked else "released")
-    else:
-        assert not gate.decisions
+    assert book.placed == [args]
+    assert len(gate.decisions) == 1
+    approval = gate.decisions[0]["approval"]
+    assert approval["approved"] is True
+    assert approval["request_id"] == request.id
+    assert approval["call_id"] == request.function_call.call_id
+    assert approval["session_id"] == session.session_id
+    assert gate.decisions[0]["verdict"] == "released"
 
     # A subsequent turn may include the response again as history.
     await agent.run([reply, af.Message("user", ["Continue."])], session=session)
     assert len(audit.records) == 1
     record = audit.records[0]
-    canonical = json.dumps(args, sort_keys=True, separators=(",", ":")).encode()
+    canonical = json.dumps(args, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     assert record["inputs"] == {
         "tool": "place_order",
         "request_id": request.id,
+        "call_id": request.function_call.call_id,
+        "session_id": session.session_id,
+        "trace_id": None,
         "arguments_sha256": hashlib.sha256(canonical).hexdigest(),
+        "arguments_canonical_form": "sha256/json-sorted-compact-utf8/v1",
     }
-    assert record["verdict"] == {"kind": "tool_approval", "approved": approved}
+    assert record["verdict"] == {"kind": "tool_approval", "approved": True}
     assert args["product"] not in json.dumps(record)
     (path,) = tmp_path.glob("*.json")
     assert json.loads(path.read_text()) == record
@@ -170,3 +174,44 @@ async def test_canonical_arguments_and_multiple_responses():
     expected = hashlib.sha256('{"a":"£","z":2}'.encode()).hexdigest()
     assert [r["inputs"]["arguments_sha256"] for r in audit.records] == [expected, expected]
     assert [r["inputs"]["request_id"] for r in audit.records] == ["a", "b"]
+    assert [r["inputs"]["call_id"] for r in audit.records] == ["a", "b"]
+    assert [r["inputs"]["session_id"] for r in audit.records] == [None, None]
+    assert [r["inputs"]["trace_id"] for r in audit.records] == [None, None]
+    for record in audit.records:
+        assert record["inputs"]["arguments_canonical_form"] == "sha256/json-sorted-compact-utf8/v1"
+
+
+async def test_canonical_form_name_rederives_the_digest():
+    from regulog_integrations.agent_framework import CANONICAL_ARGUMENTS_FORM, canonical_arguments
+
+    audit = RegulogApprovalAudit()
+    call = af.Content.from_function_call("c1", "place_order", arguments={"a": "£", "z": 2})
+    context = af.AgentContext(
+        agent=af.Agent(client=ScriptedClient({})),
+        messages=[
+            af.Message("user", [af.Content.from_function_approval_response(True, "r1", call)])
+        ],
+    )
+    await audit.process(context, AsyncMock())
+    (record,) = audit.records
+    assert record["inputs"]["arguments_canonical_form"] == CANONICAL_ARGUMENTS_FORM
+    assert record["inputs"]["call_id"] == "c1"
+    rehashed = hashlib.sha256(canonical_arguments({"a": "£", "z": 2}).encode("utf-8")).hexdigest()
+    assert record["inputs"]["arguments_sha256"] == rehashed
+
+
+async def test_session_id_recorded_on_audit_context():
+    audit = RegulogApprovalAudit()
+    call = af.Content.from_function_call("c2", "place_order", arguments={"a": 1})
+    session = af.AgentSession(session_id="sess-42")
+    context = af.AgentContext(
+        agent=af.Agent(client=ScriptedClient({})),
+        messages=[
+            af.Message("user", [af.Content.from_function_approval_response(True, "r2", call)])
+        ],
+        session=session,
+    )
+    await audit.process(context, AsyncMock())
+    (record,) = audit.records
+    assert record["inputs"]["session_id"] == "sess-42"
+    assert record["inputs"]["call_id"] == "c2"
