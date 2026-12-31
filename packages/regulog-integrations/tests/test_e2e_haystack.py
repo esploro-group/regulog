@@ -1,11 +1,13 @@
 """Offline tests for Haystack's native before_tool hook."""
 
 import asyncio
+import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+os.environ.setdefault("HAYSTACK_TELEMETRY_ENABLED", "False")
 pytest.importorskip("haystack")
 from haystack import component  # noqa: E402
 from haystack.components.agents import Agent  # noqa: E402
