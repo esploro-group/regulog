@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework, pydantic-ai, adk, dspy]
+        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework, pydantic-ai, adk, dspy, strands]
         resolution: [locked, latest]
         python: ["3.12"]
         include:
@@ -78,6 +78,7 @@ jobs:
           - { framework: claude, packages: "claude-agent-sdk" }
           - { framework: agent-framework, packages: "agent-framework-core", test_module: agent_framework }
           - { framework: pydantic-ai, packages: "pydantic-ai-slim", test_module: pydantic_ai }
+          - { framework: strands, packages: "strands-agents" }
           - { framework: adk, packages: "google-adk" }
           - { framework: dspy, packages: "dspy", test_module: dspy }
     env:

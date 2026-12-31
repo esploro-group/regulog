@@ -21,6 +21,7 @@ keywords = [
     "google-adk",
     "claude",
     "dspy",
+    "strands",
     "agents",
 ]
 classifiers = [
@@ -77,6 +78,9 @@ adk = [
 dspy = [
     "dspy>=3.5,<4; python_version >= '3.10'",
 ]
+strands = [
+    "strands-agents>=1.70.0; python_version >= '3.10'",
+]
 all = [
     "google-adk>=2; python_version >= '3.11'",
     "agent-framework-core==1.29.0; python_version >= '3.11'",
@@ -89,6 +93,7 @@ all = [
     "pydantic-ai-slim>=2.0; python_version >= '3.10'",
     "claude-agent-sdk>=0.1.63; python_version >= '3.10'",
     "dspy>=3.5,<4; python_version >= '3.10'",
+    "strands-agents>=1.70.0; python_version >= '3.10'",
 ]
 dev = [
     "pytest>=7.4.0",

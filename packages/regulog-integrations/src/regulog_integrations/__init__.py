@@ -70,6 +70,15 @@ try:
 except ImportError:
     pass
 
+try:
+    from regulog_integrations import strands_agents as _strands_agents
+    __all__.append("strands_agents")
+    if _strands_agents.STRANDS_AVAILABLE:
+        from regulog_integrations.strands_agents import RegulogIntervention  # noqa: F401
+        __all__.append("RegulogIntervention")
+except ImportError:
+    pass
+
 # RegulogAgentOptions is the user-facing handle for the Claude SDK preset.
 try:
     from regulog_integrations.agent_sdk_config import RegulogAgentOptions  # noqa: F401
