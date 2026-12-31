@@ -2,7 +2,7 @@
 description: Putting a compliance gate in front of a LangChain agent's tool should load regulog-guard-agent.
 tags: [skill, guard]
 timeout_seconds: 600
-max_turns: 16
+max_turns: 24
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

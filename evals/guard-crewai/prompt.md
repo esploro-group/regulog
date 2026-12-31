@@ -2,7 +2,7 @@
 description: A CrewAI agent's Python function that must be blocked on a rule should load regulog-guard-agent.
 tags: [skill, guard]
 timeout_seconds: 600
-max_turns: 16
+max_turns: 24
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
