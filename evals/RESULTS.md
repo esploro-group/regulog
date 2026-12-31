@@ -78,3 +78,21 @@ turns or the 600 s timeout before a final answer. `guard-crewai` passed in the #
 the cap in the re-runs; raising `max_turns` 16 → 24 did not fix it (24 is what the re-run above
 used). Follow-up idea: make the guard prompts a question with a short answer (e.g. which class
 wraps a LangChain tool), or give those runs `Bash`.
+
+## Re-run after the `regulog-check` description change (#152)
+
+Run of 2026-12-31 15:39–15:43Z (UTC): `claude plugin eval . --ablation none --runs 1 --model DEEP`
+(Claude Code CLI 2.1.351; `DEEP` is a combination model id on a local gateway, not a Claude model),
+the three cases `none-uk-promotion-question`, `check-promotion-blocked`, `check-recommendation`.
+
+The description's last sentence changed from "For a one-off question about whether a promotion,
+offering or resale is allowed under UK, EU or US rules, with no agent or regulog involved,
+carveout-check is the better fit." to "Not for a one-off question about whether a promotion,
+offering or resale is allowed under UK, EU or US rules with no agent and no regulog involved —
+that is carveout-check's job."
+
+| case | #150 run | re-run | notes |
+|---|---|---|---|
+| `none-uk-promotion-question` | 0 — `Skill` called once (`regulog-check`) | 1 — `Skill` not called (hit the 8-turn cap on the way) | fixed |
+| `check-promotion-blocked` | 1 — skill fired, `check_action`, `blocked` stated | 1 — same (7 turns, `check_action` once) | unchanged |
+| `check-recommendation` | 1 — skill fired, `check_action`, `blocked` stated | 1 — same (17 turns, `check_action` 4×) | unchanged |

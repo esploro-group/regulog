@@ -1,6 +1,6 @@
 ---
 name: regulog-check
-description: Gate an AI agent's proposed finance action with regulog, which runs it against a Datalog rule pack (its own packs or carveout's) and returns released, blocked, escalated or refused with a replayable proof record. Use when someone asks whether their agent may take an action through regulog (for example "Run this promotion through regulog", "Would regulog let my agent recommend Bitcoin to this client?", "Which rule pack rule blocks this?"), names a regulog rule pack, or asks to see what regulog does. For a one-off question about whether a promotion, offering or resale is allowed under UK, EU or US rules, with no agent or regulog involved, carveout-check is the better fit.
+description: Gate an AI agent's proposed finance action with regulog, which runs it against a Datalog rule pack (its own packs or carveout's) and returns released, blocked, escalated or refused with a replayable proof record. Use when someone asks whether their agent may take an action through regulog (for example "Run this promotion through regulog", "Would regulog let my agent recommend Bitcoin to this client?", "Which rule pack rule blocks this?"), names a regulog rule pack, or asks to see what regulog does. Not for a one-off question about whether a promotion, offering or resale is allowed under UK, EU or US rules with no agent and no regulog involved — that is carveout-check's job.
 ---
 
 # Check an action with regulog
