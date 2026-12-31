@@ -3,6 +3,9 @@
 From the checkout root with Python 3.11 or newer, run
 `uv sync --frozen --package regulog-integrations --extra haystack`.
 
+Haystack collects anonymous usage telemetry by default. To opt out, set
+`HAYSTACK_TELEMETRY_ENABLED=False` before importing Haystack.
+
 Use Haystack's native confirmation hook with your chat generator and tools.
 The wildcard covers every tool. Replace it with a tool name or tuple of names
 to gate only those calls.
