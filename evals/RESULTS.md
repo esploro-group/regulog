@@ -96,3 +96,22 @@ that is carveout-check's job."
 | `none-uk-promotion-question` | 0 — `Skill` called once (`regulog-check`) | 1 — `Skill` not called (hit the 8-turn cap on the way) | fixed |
 | `check-promotion-blocked` | 1 — skill fired, `check_action`, `blocked` stated | 1 — same (7 turns, `check_action` once) | unchanged |
 | `check-recommendation` | 1 — skill fired, `check_action`, `blocked` stated | 1 — same (17 turns, `check_action` 4×) | unchanged |
+
+## Re-run after the guard-prompt rewording (#156)
+
+Run of 2026-12-31 16:28–16:41Z (UTC): `claude plugin eval . --ablation none --runs 1 --model DEEP`
+(Claude Code CLI 2.1.351; `DEEP` is a combination model id on a local gateway, not a Claude model).
+
+`evals/guard-langchain/prompt.md` and `evals/guard-crewai/prompt.md` are now short-answer
+questions ("which class wraps ... so a compliance rule can block the call before it runs?")
+instead of "how do I add that?"; the graders (`skill-fired`, `names-the-gate`) are unchanged.
+
+| case | #153 re-run | this run | notes |
+|---|---|---|---|
+| `guard-langchain` | 0.33 — skill fired, `ComplianceGate` not named (24-turn cap) | 1 — skill fired, `ComplianceGate` named (14 turns) | fixed |
+| `guard-crewai` | 0.33 — skill fired, `ComplianceGate` not named (600 s timeout) | 1 — skill fired, `ComplianceGate` named (7 turns) | fixed |
+| `none-langchain-retry` | 1 | 0 — `Skill` called once, then **1** on a re-run (1 turn) | sampling |
+
+`none-langchain-retry` is the description negative from #151, unchanged by #156: it passed in the
+#153 run, loaded the skill once in the first #156 run, and passed again on a re-run — 2 of 3 runs
+on `DEEP` since the description change. One run per case is sampling.
