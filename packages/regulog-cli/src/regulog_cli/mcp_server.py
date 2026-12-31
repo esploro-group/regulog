@@ -49,11 +49,20 @@ EXIT_MEANING = {
 
 def _run_cli(args: List[str], timeout: int = 300) -> Dict[str, Any]:
     """Run ``python -m regulog_cli <args>`` and return its JSON, exit code and stderr."""
-    proc = subprocess.run(
-        [sys.executable, "-m", "regulog_cli", *args],
-        capture_output=True, text=True, timeout=timeout, cwd=os.getcwd(),
-        env={**os.environ, "NO_COLOR": "1"},
-    )
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "regulog_cli", *args],
+            capture_output=True, text=True, timeout=timeout, cwd=os.getcwd(),
+            env={**os.environ, "NO_COLOR": "1"},
+        )
+    except subprocess.TimeoutExpired:
+        # No process exit status or complete verdict is available.
+        return {
+            "exit_code": None,
+            "outcome": "error",
+            "result": None,
+            "stderr": f"regulog CLI timed out after {timeout} seconds",
+        }
     try:
         result: Any = json.loads(proc.stdout) if proc.stdout.strip() else None
     except json.JSONDecodeError:
