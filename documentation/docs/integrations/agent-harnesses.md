@@ -278,6 +278,25 @@ The same check from Codex (`codex exec`, plugin installed, approval mode `approv
 suitability question called `list_rule_packs` and `check_action` and reported `blocked` with
 `FCA-COBS-9.2.1R/risk-profile` and `FCA-COBS-9.2.2R/financial-situation`.
 
+## Checking the skills
+
+Does the plugin load the right skill for a request, and does a check go through `check_action`
+before any verdict? `evals/` is a Claude Code plugin eval suite for the three skills, with mocks
+for the regulog MCP tools so it runs offline:
+
+```sh
+claude plugin eval .                                 # every case, 3 runs each, with and without the plugin
+claude plugin eval . --ablation none --runs 1        # quick pass: one arm, one run per case
+claude plugin eval . --case check-promotion-blocked  # one case
+```
+
+The cases cover a promotion and a recommendation (`regulog-check`, `check_action` called, the
+verdict stated), gating a LangChain or CrewAI action (`regulog-guard-agent`), explaining and
+replaying a proof record (`regulog-audit`, `replay_proof`), and four negative prompts that must
+load no skill. Each case needs a Claude Code login and nothing else — no regulog install, no
+network beyond the model. `evals/README.md` lists the cases and graders; the last run, and the
+model it ran on, is in `evals/RESULTS.md`.
+
 ## Troubleshooting
 
 | Symptom | Fix |

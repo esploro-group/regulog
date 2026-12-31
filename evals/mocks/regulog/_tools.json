@@ -1,0 +1,282 @@
+{
+ "tools": [
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "List the rule packs regulog can check against, and the ready-made example scenarios.\n\nSample packs are short illustrative paraphrases bundled with regulog. carveout packs\n(ids starting \"carveout:\") quote verbatim statute text; they are listed only when\nregulog-carveout is installed and are drafts with no legal review.\n",
+   "inputSchema": {
+    "properties": {},
+    "type": "object",
+    "title": "list_rule_packsArguments"
+   },
+   "name": "list_rule_packs",
+   "outputSchema": {
+    "properties": {
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "type": "object",
+    "title": "list_rule_packsOutput"
+   }
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Show one rule pack: its rules, and for a carveout pack the facts it decides on.\n\npack_id: a sample pack id (crypto-promotions, suitability, fca-conduct) or a carveout\npack id such as \"carveout:uk-financial-promotion\". For carveout packs, use the \"facts\"\nnames and docs to know what to ask the user before calling check_action.\n",
+   "inputSchema": {
+    "properties": {
+     "pack_id": {
+      "title": "Pack Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "pack_id"
+    ],
+    "type": "object",
+    "title": "describe_rule_packArguments"
+   },
+   "name": "describe_rule_pack",
+   "outputSchema": {
+    "properties": {
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "type": "object",
+    "title": "describe_rule_packOutput"
+   }
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Check a proposed action against rules and return regulog's verdict.\n\ntext: the draft promotion, recommendation, order or agent action, in plain words.\npack: a sample pack id or \"carveout:<pack-id>\" (see list_rule_packs). Or give\n  example (a ready-made scenario id) or rules_file (a JSON file of your own rules).\nclient_profile: e.g. {\"is_retail\": true, \"knowledge_score\": 2, \"risk_tolerance\": \"low\",\n  \"liquid_assets\": 30000}. Omitted fields take defaults and are listed in\n  profile_defaults; a default is not evidence.\nfacts: carveout packs only: {\"fact.id\": value} for facts the user confirmed.\ninclude_draft_rules: carveout packs only: count draft (unapproved) rules. Off by\n  default, so today's draft packs escalate; turn it on to see what the drafts say.\nsave_proof_to: a directory to write a replayable proof record to.\ndetail: \"summary\" (the default) returns verdict, compliant, regulations_cited,\n  violations, escalation_reasons (long lists of unknown facts grouped by prefix,\n  with counts), profile_defaults and proof_id; for a carveout pack also\n  decision_id, pack_digest and cited_provisions (each provision's text).\n  \"full\" returns the complete `regulog verify --json` output, including every\n  finding and every unknown fact by name.\n\nexit_code 0 means released. Act only on \"released\".\n",
+   "inputSchema": {
+    "properties": {
+     "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+     },
+     "pack": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Pack"
+     },
+     "example": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Example"
+     },
+     "rules_file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Rules File"
+     },
+     "client_profile": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Client Profile"
+     },
+     "facts": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Facts"
+     },
+     "include_draft_rules": {
+      "default": false,
+      "title": "Include Draft Rules",
+      "type": "boolean"
+     },
+     "save_proof_to": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Save Proof To"
+     },
+     "detail": {
+      "default": "summary",
+      "enum": [
+       "summary",
+       "full"
+      ],
+      "title": "Detail",
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "title": "check_actionArguments"
+   },
+   "name": "check_action",
+   "outputSchema": {
+    "properties": {
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "type": "object",
+    "title": "check_actionOutput"
+   }
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "Re-run a stored proof record and report whether the same verdict comes out.\n\nproof_path: a proof record JSON written by check_action(save_proof_to=...).\nexit_code 0: reproduced; 1: the rules or the verdict changed.\n",
+   "inputSchema": {
+    "properties": {
+     "proof_path": {
+      "title": "Proof Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "proof_path"
+    ],
+    "type": "object",
+    "title": "replay_proofArguments"
+   },
+   "name": "replay_proof",
+   "outputSchema": {
+    "properties": {
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "type": "object",
+    "title": "replay_proofOutput"
+   }
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": false
+   },
+   "description": "Run regulog's offline tour (about ten seconds) and return a summary of each step.\n\nShows a blocked and a released promotion, a proof replay, a gated agent tool call,\na carveout check (when installed), a fail-closed escalation and two engines disagreeing.\n",
+   "inputSchema": {
+    "properties": {},
+    "type": "object",
+    "title": "run_demoArguments"
+   },
+   "name": "run_demo",
+   "outputSchema": {
+    "properties": {
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "type": "object",
+    "title": "run_demoOutput"
+   }
+  },
+  {
+   "annotations": {
+    "destructiveHint": false,
+    "openWorldHint": false,
+    "readOnlyHint": true
+   },
+   "description": "regulog's reference for agents: commands, inputs, verdicts, exit codes and notes.",
+   "inputSchema": {
+    "properties": {},
+    "type": "object",
+    "title": "guideArguments"
+   },
+   "name": "guide",
+   "outputSchema": {
+    "properties": {
+     "result": {
+      "additionalProperties": true,
+      "title": "Result",
+      "type": "object"
+     }
+    },
+    "required": [
+     "result"
+    ],
+    "type": "object",
+    "title": "guideOutput"
+   }
+  }
+ ]
+}

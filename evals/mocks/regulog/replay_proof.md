@@ -1,0 +1,1 @@
+{"exit_code": 0, "result": {"proof_id": "REGULOG-20261217-103126-507650fb", "matches": true, "original_verdict_compliant": false, "replay_verdict_compliant": false, "diff": {}, "rule_pack_digest_drift": false}}
