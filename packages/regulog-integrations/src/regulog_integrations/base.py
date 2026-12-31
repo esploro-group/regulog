@@ -320,14 +320,29 @@ class ComplianceGate:
         on_decision: Any = _UNSET,
         facts: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
+        payload, _ = await self._check_with_status(
+            scenario, client_profile, on_decision=on_decision, facts=facts,
+        )
+        return payload
+
+    async def _check_with_status(
+        self,
+        scenario: str,
+        client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
+        *,
+        on_decision: Any = _UNSET,
+        facts: Optional[Mapping[str, Any]] = None,
+    ) -> tuple[Dict[str, Any], bool]:
+        """Distinguish genuine escalations from verifier or decision sink failures."""
         profile = self.client_profile if self.client_profile is not None else client_profile
         payload, resolved_profile, result = await _verify_raw(
             self.verifier, scenario, profile, self.regulations, facts,
         )
         cb = self.on_decision if on_decision is _UNSET else on_decision
+        checked = payload
         payload = await self._emit_decision(cb, scenario, resolved_profile, payload, result)
         self.decisions.append({"scenario": scenario, **payload})
-        return payload
+        return payload, result is not None and payload is checked
 
     async def acheck(
         self,
