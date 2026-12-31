@@ -15,8 +15,8 @@ on the [integrations overview](index.md).
 |---|---|---|
 | Claude Code | MCP server, three skills, `/regulog:check` and `/regulog:doctor` | [Plugin](#claude-code) |
 | OpenAI Codex CLI | MCP server and the same skills | [Plugin or `config.toml`](#codex) |
-| Cursor | MCP server | [`.cursor/mcp.json`](#cursor) |
-| Gemini CLI, Antigravity CLI | MCP server | [`gemini mcp add`](#gemini-cli) |
+| Cursor | MCP server and project rule | [`.cursor/mcp.json`](#cursor) |
+| Gemini CLI, Antigravity CLI | MCP server and optional Gemini CLI context | [`gemini mcp add`](#gemini-cli) |
 
 The MCP server (`regulog mcp`, over stdio) has six tools:
 
@@ -195,10 +195,34 @@ Use the regulog MCP tools; never decide a compliance verdict yourself.
 }
 ```
 
-Cursor has no regulog rules file yet; add the [snippet above](#agentsmd-is-for-contributors) to
-your project's rules or `AGENTS.md`.
+The server provides tools. To tell Cursor when to use them, save the following
+[project rule](https://cursor.com/docs/context/rules) as `.cursor/rules/regulog.mdc`
+in the project that uses regulog. Keep the frontmatter at the top of the file.
+`alwaysApply: true` includes the rule even when no particular file is open.
+
+```mdc
+---
+description: Check promotions, recommendations and orders with regulog
+alwaysApply: true
+---
+
+## Compliance checks with regulog
+
+Use the regulog MCP tools; never decide a compliance verdict yourself.
+
+1. Before an agent sends a promotion, recommends a product or places an order, call
+   `check_action` with the exact text, the client profile you know and a rule pack
+   (`list_rule_packs`). Act only on `released`; treat `escalated` and `refused` like `blocked`.
+2. Quote the verdict, `regulations_cited` and the `proof_id` (carveout: the `decision_id`)
+   from the tool output. Never invent rule ids, statute text or ids.
+3. Do not fill in unknown facts or client-profile fields to get a better verdict; ask.
+4. Say which rules were used: sample packs are illustrative paraphrases; carveout packs are
+   drafts with no legal review. A verdict is not legal advice.
+```
 
 ## Gemini CLI
+
+Register the server once, using either the command or the settings file.
 
 ```bash
 gemini mcp add -s user regulog regulog mcp
@@ -216,6 +240,17 @@ or in `~/.gemini/settings.json`:
   }
 }
 ```
+
+For the same checks in Gemini CLI, append the [compliance snippet](#agentsmd-is-for-contributors)
+to `GEMINI.md` in your project root. Copy only the Markdown, without Cursor's
+frontmatter. Start Gemini CLI from that directory and run `/memory show` to
+confirm that the [project context](https://geminicli.com/docs/cli/gemini-md/)
+includes **Compliance checks with regulog**. Use `/mcp` to check the server separately.
+
+The [Gemini CLI extension format](https://geminicli.com/docs/extensions/reference/)
+defines servers inline in `mcpServers`. It has no documented way to import
+the repository's `.mcp.json`, so this setup avoids maintaining a second
+server definition in `gemini-extension.json`.
 
 Antigravity CLI keeps MCP servers in `~/.gemini/config/mcp_config.json` with the same
 `mcpServers` shape; `agy mcp add regulog regulog mcp` adds it from the shell.
