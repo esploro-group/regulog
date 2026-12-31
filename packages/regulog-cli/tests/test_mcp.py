@@ -163,3 +163,16 @@ def test_check_action_summary_on_a_sample_pack():
 def test_check_action_rejects_an_unknown_detail():
     with pytest.raises(ValueError, match="detail must be 'summary' or 'full'"):
         mcp_server.check_action(example="promotion-blocked", detail="brief")
+
+
+def test_replay_timeout_returns_an_error_without_partial_output(monkeypatch):
+    def time_out(*args, **kwargs):
+        raise subprocess.TimeoutExpired(args[0], kwargs["timeout"], output=b"partial proof")
+
+    monkeypatch.setattr(subprocess, "run", time_out)
+    result = mcp_server.replay_proof("example.json")
+    assert result["exit_code"] is None
+    assert result["outcome"] == "error"
+    assert result["result"] is None
+    assert "300" in result["stderr"]
+    assert "partial proof" not in str(result)
