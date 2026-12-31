@@ -45,6 +45,7 @@ assert result['compliant'] is False
     ("adk", "ADK_AVAILABLE", "RegulogAdkPlugin", "adk"),
     ("dspy", "DSPY_AVAILABLE", "RegulogDSPyCallback", "dspy"),
     ("strands_agents", "STRANDS_AVAILABLE", "RegulogIntervention", "strands"),
+    ("haystack", "HAYSTACK_AVAILABLE", "RegulogConfirmationStrategy", "haystack"),
 ])
 def test_missing_framework_hint(monkeypatch, module, flag, constructor, extra):
     adapter = importlib.import_module(f"regulog_integrations.{module}")
@@ -108,3 +109,15 @@ async def test_pydantic_tools_without_search(monkeypatch, regulations, e2e):
     assert await retriever("crypto", top_k=3) == []
     search.search.assert_awaited_once_with("crypto", top_k=3)
     assert len(compliance_tools(search_tool=search, regulations=regulations)) == 2
+
+
+def test_import_without_haystack():
+    code = """
+import sys
+sys.modules["haystack"] = None
+import regulog_integrations
+assert not hasattr(regulog_integrations, "RegulogConfirmationStrategy")
+from regulog_integrations.haystack import HAYSTACK_AVAILABLE
+assert not HAYSTACK_AVAILABLE
+"""
+    subprocess.run([sys.executable, "-c", code], check=True)
