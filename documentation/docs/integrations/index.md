@@ -12,10 +12,11 @@ ML dependencies. Add `--extra search` to the same command for the bundled
 retrieval tools and workflows, or supply your own `search_tool`.
 See [installation options](../getting-started/installation.md) for separate environments.
 
-regulog ships adapters for nine Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
+regulog ships adapters for Python agent frameworks. Pick the framework you already use; regulog slots in as a tool, a graph node, a hook, or a guard around the action itself.
 
 | Framework | Install | Adapter doc |
 | --- | --- | --- |
+| **Haystack** | `uv sync --frozen --package regulog-integrations --extra haystack` (Python 3.11+) | [Haystack →](haystack.md) |
 | **LangChain** | `uv sync --frozen --package regulog-integrations --extra langchain` | [LangChain →](langchain.md) |
 | **LangGraph** | `uv sync --frozen --package regulog-integrations --extra langgraph` | [LangGraph →](langgraph.md) |
 | **CrewAI** | `uv sync --frozen --package regulog-integrations --extra crewai` | [CrewAI →](crewai.md) |

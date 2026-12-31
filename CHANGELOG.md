@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- Haystack confirmation strategy (`RegulogConfirmationStrategy`) for Agent `before_tool` hooks, fail closed (#155).
 - `regulog-check` skill description: ends "Not for a one-off question about whether a promotion, offering or resale is allowed under UK, EU or US rules with no agent and no regulog involved — that is carveout-check's job.", so that prompt no longer loads the skill; eval re-run in `evals/RESULTS.md` (#152).
 - `regulog-guard-agent` skill description: the "Use when" clause now asks for an action to be gated or blocked and ends "Not for general questions about those frameworks", so a general LangChain question no longer loads it; eval re-run in `evals/RESULTS.md` (#151).
 - Claude Code plugin eval suite (`evals/`): 10 cases for the three skills with mocked regulog MCP tools — skill choice (positive and near-miss negatives), `check_action` before the verdict, `replay_proof`, `ComplianceGate` and the rules cited — run with `claude plugin eval .` (#64).

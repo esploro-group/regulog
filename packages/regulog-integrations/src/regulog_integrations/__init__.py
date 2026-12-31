@@ -85,3 +85,10 @@ try:
     __all__.append("RegulogAgentOptions")
 except ImportError:
     pass
+
+from regulog_integrations import haystack as _haystack
+
+__all__.append("haystack")
+if _haystack.HAYSTACK_AVAILABLE:
+    from regulog_integrations.haystack import RegulogConfirmationStrategy  # noqa: F401
+    __all__.append("RegulogConfirmationStrategy")

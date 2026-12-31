@@ -5,6 +5,7 @@ All notable changes to `regulog-integrations` are recorded here. Format: [Keep a
 ## [Unreleased]
 
 ### Added
+- Haystack confirmation strategy (`RegulogConfirmationStrategy`) for Agent `before_tool` hooks, fail closed (#155).
 - Optional `facts_from(tool_name, tool_input)` hook on `ComplianceGate`, `ComplianceGate.guard` and `RegulogToolGuard`: passes a call's structured facts to verifiers that accept `facts`, such as `CarveoutVerifier`, and blocks the call if the hook raises or returns anything but a mapping (#90).
 - Strands Agents: `RegulogIntervention`, an `InterventionHandler` that denies a tool call unless regulog releases it, and can pause for human approval on an escalated verdict. Extra: `regulog-integrations[strands]` (#87)
 - DSPy: `RegulogDSPyCallback` records every `dspy.Tool` call and LM call as a regulog proof record; `guard_tool(gate, tool)` blocks a refused call before the function runs because DSPy swallows callback exceptions. New `dspy` extra (Python 3.10+), offline end-to-end tests with `DummyLM`, and a docs page. Fixes #140.

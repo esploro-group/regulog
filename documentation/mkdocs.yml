@@ -98,6 +98,7 @@ nav:
     - Google ADK: integrations/adk.md
     - DSPy: integrations/dspy.md
     - Strands Agents: integrations/strands.md
+    - Haystack: integrations/haystack.md
     - Coding agents (Claude Code, Codex): integrations/agent-harnesses.md
     - carveout rule packs: carveout.md
   - Examples:

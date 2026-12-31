@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework, pydantic-ai, adk, dspy, strands]
+        framework: [langchain, langgraph, crewai, autogen, claude, agent-framework, pydantic-ai, adk, dspy, strands, haystack]
         resolution: [locked, latest]
         python: ["3.12"]
         include:
@@ -79,9 +79,11 @@ jobs:
           - { framework: agent-framework, packages: "agent-framework-core", test_module: agent_framework }
           - { framework: pydantic-ai, packages: "pydantic-ai-slim", test_module: pydantic_ai }
           - { framework: strands, packages: "strands-agents" }
+          - { framework: haystack, packages: "haystack-ai" }
           - { framework: adk, packages: "google-adk" }
           - { framework: dspy, packages: "dspy", test_module: dspy }
     env:
+      HAYSTACK_TELEMETRY_ENABLED: "False"
       # The tests run offline; make sure no real key is ever picked up.
       OPENAI_API_KEY: ""
       ANTHROPIC_API_KEY: ""
