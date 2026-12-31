@@ -81,6 +81,60 @@ the run ends.
 
 ---
 
+## Structured facts from a call (`facts_from`)
+
+A tool call's arguments are often the facts a rule needs. `facts_from(tool_name, tool_input)` maps them to facts and passes them to `verify(..., facts=...)`, so they are not rendered as text and extracted again. Pass it to `ComplianceGate`, `gate.guard(...)` or `RegulogToolGuard`. Verifiers that do not accept `facts`, including the built-in `ComplianceVerifier`, ignore it. With `CarveoutVerifier` the facts are recorded with source `call`.
+
+The order tool below uses the `us-market-access` pack (17 CFR 240.15c3-5; see [carveout rule packs](../carveout.md), which needs Python 3.10+). The deployment states which controls the firm has, and the hook states whether the route an order takes has price and size checks. `extractors=[]` turns text extraction off. The pack's rules are drafts with no legal review, and `require_approved=False` shows what the drafts say.
+
+<!-- doctest: carveout -->
+```python
+from regulog_carveout import CarveoutVerifier
+from regulog_integrations.base import ComplianceGate
+
+FIRM_FACTS = {
+    "bd.has_market_access": True,
+    "bd.provides_access_to_others": False,
+    "bd.only_exempt_routing": False,
+    "bd.sec_exemptive_order": False,
+    "controls.system_established": True,
+    "controls.records_preserved": True,
+    "controls.credit_capital_thresholds": True,
+    "controls.pre_order_regulatory_checks": True,
+    "controls.restricted_securities_block": True,
+    "controls.access_restricted_to_authorized": True,
+    "controls.surveillance_post_trade_reports": True,
+    "controls.direct_exclusive_control": True,
+    "controls.allocation_meets_d1": False,
+    "controls.review_system": True,
+    "controls.annual_review_documented": True,
+    "controls.ceo_annual_certification": True,
+}
+CHECKED_VENUES = {"PRIMARY"}  # routes with price and size checks
+
+def order_facts(tool_name, tool_input):
+    return {"controls.erroneous_order_parameters": tool_input["venue"] in CHECKED_VENUES}
+
+order_gate = ComplianceGate(
+    verifier=CarveoutVerifier("us-market-access", facts=FIRM_FACTS,
+                              extractors=[], require_approved=False),
+    facts_from=order_facts,
+)
+
+@order_gate.guard
+def place_order(instrument: str, side: str, quantity: int, venue: str) -> str:
+    return f"order placed: {side} {quantity} {instrument} on {venue}"
+
+print(place_order("ACME", "buy", 100, "PRIMARY"))  # order placed
+print(place_order("ACME", "buy", 100, "LEGACY"))   # not placed: BLOCKED
+supplied = order_gate.decisions[-1]["carveout"]["facts"]["supplied"]
+print(supplied["controls.erroneous_order_parameters"]["source"])  # call
+```
+
+The hook receives the guarded function's arguments by parameter name, or the tool's input in `RegulogToolGuard`. If it raises or returns anything but a mapping, the call is escalated and does not run. A fact on which the hook and the verifier's own `facts` disagree is left unknown, which escalates.
+
+---
+
 ## The result dict
 
 Every adapter returns the same dict for a verification:

@@ -33,6 +33,9 @@ from regulog_core import (
 
 _UNSET: Any = object()
 
+#: ``facts_from(tool_name, tool_input)``: the structured facts of one call.
+FactsFrom = Callable[[str, Dict[str, Any]], Mapping[str, Any]]
+
 #: Keys a client-profile dict may carry; anything else is ignored.
 PROFILE_KEYS = ("knowledge_score", "liquid_assets", "age", "risk_tolerance", "is_retail")
 
@@ -105,19 +108,39 @@ def profile_from_dict(data: Optional[Union[Mapping[str, Any], ClientProfile]]) -
     return ClientProfile(**{k: data[k] for k in PROFILE_KEYS if k in data})
 
 
+def _takes_facts(verifier: Any) -> bool:
+    """Whether ``verifier.verify`` accepts a ``facts`` keyword."""
+    params = inspect.signature(verifier.verify).parameters
+    return "facts" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
+
+
+def _call_facts(
+    facts_from: FactsFrom, tool_name: str, tool_input: Mapping[str, Any]
+) -> Mapping[str, Any]:
+    """Run a ``facts_from`` hook; raise unless it returns a mapping."""
+    facts = facts_from(tool_name, dict(tool_input))
+    if not isinstance(facts, Mapping):
+        raise TypeError(f"facts_from must return a mapping, got {type(facts).__name__}")
+    return facts
+
+
 async def _verify_raw(
     verifier: ComplianceVerifier,
     scenario: str,
     client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
     regulations: Optional[List[Any]] = None,
+    facts: Optional[Mapping[str, Any]] = None,
 ) -> tuple[Dict[str, Any], Any, Any]:
     """Run ``verifier`` and return ``(payload, resolved_profile, raw_result)``."""
     if not isinstance(scenario, str) or not scenario.strip():
         return error_payload("no scenario was given, so nothing could be checked"), client_profile, None
     try:
         profile = profile_from_dict(client_profile)
+        extra: Dict[str, Any] = {}
+        if facts is not None and _takes_facts(verifier):
+            extra["facts"] = facts
         result = await verifier.verify(
-            scenario=scenario, client_profile=profile, regulations=regulations,
+            scenario=scenario, client_profile=profile, regulations=regulations, **extra,
         )
         return result_payload(result), profile, result
     except Exception as exc:  # fail closed on any verifier error
@@ -237,6 +260,12 @@ class ComplianceGate:
     ``client_profile`` pins the profile (the agent cannot change it). Without
     it the gate reads a ``client_profile`` argument from the call, if any.
     Every check is appended to ``decisions``.
+
+    ``facts_from(tool_name, tool_input)`` returns the structured facts of a
+    guarded call. They are passed to ``verify(..., facts=...)`` if the
+    verifier accepts them and ignored otherwise. If the hook raises or returns
+    anything but a mapping, the call is blocked. It applies to guarded calls
+    only, not to :meth:`check` or :meth:`acheck`.
     """
 
     def __init__(
@@ -246,6 +275,7 @@ class ComplianceGate:
         client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
         on_block: str = "return",
         on_decision: Optional[Callable[[Dict[str, Any]], Any]] = None,
+        facts_from: Optional[FactsFrom] = None,
     ):
         if on_block not in ("return", "raise"):
             raise ValueError("on_block must be 'return' or 'raise'")
@@ -254,6 +284,7 @@ class ComplianceGate:
         self.client_profile = client_profile
         self.on_block = on_block
         self.on_decision = on_decision
+        self.facts_from = facts_from
         self.decisions: List[Dict[str, Any]] = []
 
     async def _emit_decision(
@@ -287,10 +318,11 @@ class ComplianceGate:
         client_profile: Optional[Union[Mapping[str, Any], ClientProfile]] = None,
         *,
         on_decision: Any = _UNSET,
+        facts: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         profile = self.client_profile if self.client_profile is not None else client_profile
         payload, resolved_profile, result = await _verify_raw(
-            self.verifier, scenario, profile, self.regulations,
+            self.verifier, scenario, profile, self.regulations, facts,
         )
         cb = self.on_decision if on_decision is _UNSET else on_decision
         payload = await self._emit_decision(cb, scenario, resolved_profile, payload, result)
@@ -319,6 +351,7 @@ class ComplianceGate:
         *,
         describe: Optional[Callable[..., str]] = None,
         on_decision: Any = _UNSET,
+        facts_from: Any = _UNSET,
     ) -> Any:
         """Wrap ``func`` so it only runs when regulog releases the call.
 
@@ -329,11 +362,17 @@ class ComplianceGate:
         ``on_decision(record)`` (or ``self.on_decision``) receives a proof
         record once per decision, after verification and before ``func`` runs;
         if it raises, the gate fails closed and blocks the call.
+
+        ``facts_from`` (or ``self.facts_from``) is called with the function's
+        name and its arguments by parameter name, defaults included.
         """
         if func is None:
-            return lambda f: self.guard(f, describe=describe, on_decision=on_decision)
+            return lambda f: self.guard(
+                f, describe=describe, on_decision=on_decision, facts_from=facts_from,
+            )
 
         cb = self.on_decision if on_decision is _UNSET else on_decision
+        hook = self.facts_from if facts_from is _UNSET else facts_from
         sig = inspect.signature(func)
 
         def _scenario(args: tuple, kwargs: dict) -> tuple:
@@ -347,7 +386,8 @@ class ComplianceGate:
             else:
                 rendered = ", ".join(f"{k}={v!r}" for k, v in arguments.items())
                 scenario = f"{func.__name__}({rendered})"
-            return scenario, arguments.get("client_profile")
+            facts = None if hook is None else _call_facts(hook, func.__name__, arguments)
+            return scenario, arguments.get("client_profile"), facts
 
         def _blocked(payload: Dict[str, Any]) -> str:
             if self.on_block == "raise":
@@ -356,13 +396,15 @@ class ComplianceGate:
 
         async def _decide(args: tuple, kwargs: dict) -> Dict[str, Any]:
             try:
-                scenario, profile = _scenario(args, kwargs)
+                scenario, profile, facts = _scenario(args, kwargs)
             except Exception as exc:  # fail closed
                 payload = error_payload(f"could not describe the action: {exc}")
                 payload = await self._emit_decision(cb, None, self.client_profile, payload)
                 self.decisions.append({"scenario": None, **payload})
                 return payload
-            return await self._acheck_with_sink(scenario, profile, on_decision=on_decision)
+            return await self._acheck_with_sink(
+                scenario, profile, on_decision=on_decision, facts=facts,
+            )
 
         if inspect.iscoroutinefunction(func):
             @functools.wraps(func)
