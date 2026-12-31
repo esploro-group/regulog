@@ -182,3 +182,6 @@ regulog_regulation_index/
 
 # UI (Vue) build tooling
 ui/node_modules/
+
+# Claude plugin eval run output (report.html, aggregate-result.json)
+evals/results/
