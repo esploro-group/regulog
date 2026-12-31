@@ -24,6 +24,13 @@
 [tool.uv.workspace]
 members = ["packages/*"]
 
+[tool.uv]
+# crewai 1.6.x pins json-repair==0.25.2 while dspy 3.5+ requires >=0.54.2, so the
+# shared lockfile cannot satisfy both pins as written. The override lifts crewai's
+# exact pin to the locked version; crewai's end-to-end tests run against it on
+# every push. Remove this once crewai relaxes its json-repair pin (#140).
+override-dependencies = ["json-repair>=0.54.2"]
+
 [tool.uv.sources]
 regulog-core         = { workspace = true }
 regulog-search       = { workspace = true }

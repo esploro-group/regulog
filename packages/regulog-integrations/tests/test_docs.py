@@ -31,6 +31,7 @@ DOCS = {
     "documentation/docs/integrations/local-models.md": [],
     "documentation/docs/integrations/adk.md": ["google.adk"],
     "documentation/docs/integrations/agent-framework.md": ["agent_framework"],
+    "documentation/docs/integrations/dspy.md": ["dspy"],
     "documentation/docs/integrations/langchain.md": ["langchain"],
     "documentation/docs/integrations/langgraph.md": ["langgraph"],
     "documentation/docs/integrations/crewai.md": ["crewai"],

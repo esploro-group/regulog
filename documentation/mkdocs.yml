@@ -96,6 +96,7 @@ nav:
     - Claude Agent SDK: integrations/claude-sdk.md
     - PydanticAI: integrations/pydantic-ai.md
     - Google ADK: integrations/adk.md
+    - DSPy: integrations/dspy.md
     - Coding agents (Claude Code, Codex): integrations/agent-harnesses.md
     - carveout rule packs: carveout.md
   - Examples:

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "regulog-integrations"
 version = "0.3.0"
-description = "Framework adapters for regulog — LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, PydanticAI, Google ADK, and Claude Agent SDK bindings around the verification kernel"
+description = "Framework adapters for regulog — LangChain, LangGraph, CrewAI, AutoGen, Microsoft Agent Framework, PydanticAI, Google ADK, Claude Agent SDK, and DSPy bindings around the verification kernel"
 authors = [{ name = "Skelf Research Limited", email = "contact@esploro.group" }]
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
@@ -20,6 +20,7 @@ keywords = [
     "pydantic-ai",
     "google-adk",
     "claude",
+    "dspy",
     "agents",
 ]
 classifiers = [
@@ -73,6 +74,9 @@ agent-framework = [
 adk = [
     "google-adk>=2; python_version >= '3.11'",
 ]
+dspy = [
+    "dspy>=3.5,<4; python_version >= '3.10'",
+]
 all = [
     "google-adk>=2; python_version >= '3.11'",
     "agent-framework-core==1.29.0; python_version >= '3.11'",
@@ -84,6 +88,7 @@ all = [
     "autogen-ext>=0.4.2; python_version >= '3.10'",
     "pydantic-ai-slim>=2.0; python_version >= '3.10'",
     "claude-agent-sdk>=0.1.63; python_version >= '3.10'",
+    "dspy>=3.5,<4; python_version >= '3.10'",
 ]
 dev = [
     "pytest>=7.4.0",

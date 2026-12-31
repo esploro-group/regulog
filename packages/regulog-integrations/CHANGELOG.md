@@ -5,6 +5,7 @@ All notable changes to `regulog-integrations` are recorded here. Format: [Keep a
 ## [Unreleased]
 
 ### Added
+- DSPy: `RegulogDSPyCallback` records every `dspy.Tool` call and LM call as a regulog proof record; `guard_tool(gate, tool)` blocks a refused call before the function runs because DSPy swallows callback exceptions. New `dspy` extra (Python 3.10+), offline end-to-end tests with `DummyLM`, and a docs page. Fixes #140.
 - `on_decision(record)` sink callback on `ComplianceGate`, `ComplianceGate.guard`, and `RegulogToolGuard`: invokes sync or async callbacks once per decision with a `make_proof_record` (or carveout `make_record`) proof artifact before the guarded action runs, failing closed and blocking execution if the sink raises (#91).
 - Google ADK adapter: `RegulogAdkPlugin` checks each tool call with regulog before it runs (#79).
 - CrewAI: `RegulogToolCallHook`, a before-tool-call hook that blocks any tool call regulog does not release, failing closed on errors (#83).

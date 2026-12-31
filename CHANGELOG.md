@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- DSPy integration: `RegulogDSPyCallback` records every `dspy.Tool` call and LM call as a regulog proof record (tool name, canonical args digest, call id, outcome; model name and token usage for LM calls, prompt and response text excluded, LM text behind an opt-in flag). Sink failures are logged and counted, never raised; `proof_dir` writes a hash chain checkable with `regulog verify-record --chain`. Blocking lives in `guard_tool`, which wraps a tool's function with `ComplianceGate.guard` because DSPy swallows callback exceptions (#140).
 - **verify-record --chain**: checks that a folder of proof records links by prev_record_sha256, so a deleted or reordered record is caught (first producer: voicegate) (esploro-group/voicegate#27)
 - Microsoft Agent Framework adapter: approval records carry the function call_id (joinable to the framework's tool span), the run/session and trace ids, and name the canonical form behind arguments_sha256 (#118)
 
