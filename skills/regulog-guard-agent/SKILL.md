@@ -1,6 +1,6 @@
 ---
 name: regulog-guard-agent
-description: Add a regulog compliance gate to an AI agent so it checks an action before taking it. Use when someone wants their LangChain, LangGraph, CrewAI, AutoGen or Claude Agent SDK agent (or any Python function an agent calls, such as send_promotion, place_order or send_payment) to be blocked when a rule says no, with an audit record of why.
+description: Add a regulog compliance gate to an AI agent so it checks an action before taking it and blocks it when a rule says no. Use when someone asks to gate, check or block an action their agent would take — for their LangChain, LangGraph, CrewAI, AutoGen or Claude Agent SDK agent, or any Python function an agent calls such as send_promotion, place_order or send_payment — with an audit record of why. Not for general questions about those frameworks.
 ---
 
 # Put regulog between an agent and its actions

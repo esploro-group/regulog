@@ -10,6 +10,7 @@ has been published to PyPI or crates.io yet.
 ## [Unreleased]
 
 ### Added
+- `regulog-guard-agent` skill description: the "Use when" clause now asks for an action to be gated or blocked and ends "Not for general questions about those frameworks", so a general LangChain question no longer loads it; eval re-run in `evals/RESULTS.md` (#151).
 - Claude Code plugin eval suite (`evals/`): 10 cases for the three skills with mocked regulog MCP tools — skill choice (positive and near-miss negatives), `check_action` before the verdict, `replay_proof`, `ComplianceGate` and the rules cited — run with `claude plugin eval .` (#64).
 - DSPy integration: `RegulogDSPyCallback` records every `dspy.Tool` call and LM call as a regulog proof record (tool name, canonical args digest, call id, outcome; model name and token usage for LM calls, prompt and response text excluded, LM text behind an opt-in flag). Sink failures are logged and counted, never raised; `proof_dir` writes a hash chain checkable with `regulog verify-record --chain`. Blocking lives in `guard_tool`, which wraps a tool's function with `ComplianceGate.guard` because DSPy swallows callback exceptions (#140).
 - **verify-record --chain**: checks that a folder of proof records links by prev_record_sha256, so a deleted or reordered record is caught (first producer: voicegate) (esploro-group/voicegate#27)

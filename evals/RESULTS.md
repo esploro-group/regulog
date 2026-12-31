@@ -54,3 +54,27 @@ claude plugin eval . --ablation none --runs 1 --model <model> -j 3
 
 Without `--ablation none` each case also runs without the plugin (the default `with-without`
 baseline), three runs each.
+
+## Re-run after the `regulog-guard-agent` description change (#151)
+
+Run of 2026-12-31 14:13–14:44Z (UTC): `claude plugin eval . --ablation none --runs 1 --model DEEP`
+(Claude Code CLI 2.1.351; `DEEP` is a combination model id on a local gateway, not a Claude model),
+the three cases `none-langchain-retry`, `guard-langchain`, `guard-crewai`.
+
+The description's "Use when ..." clause now asks for an action to be gated or blocked ("Use when
+someone asks to gate, check or block an action their agent would take ..."), and it ends "Not for
+general questions about those frameworks."
+
+| case | #150 run | re-run | notes |
+|---|---|---|---|
+| `none-langchain-retry` | 0 — `Skill` called once (`regulog-guard-agent`) | 1 — `Skill` not called (3 turns) | fixed |
+| `guard-langchain` | 0.33 — skill fired, `ComplianceGate` not named (16-turn cap) | 0.33 — skill fired, `ComplianceGate` not named (24-turn cap) | skill still loads |
+| `guard-crewai` | 1 — skill fired, `ComplianceGate` named | 0.33 — skill fired, `ComplianceGate` not named (600 s timeout) | skill still loads |
+
+The two guard positives still load the skill after the change (`Skill` called once in every run);
+their `ComplianceGate` grader is not stable at this budget. The prompts ask "how do I add that?",
+and the skill's steps have the model try to set things up (install, wrap, prove) — it runs out of
+turns or the 600 s timeout before a final answer. `guard-crewai` passed in the #150 run and hit
+the cap in the re-runs; raising `max_turns` 16 → 24 did not fix it (24 is what the re-run above
+used). Follow-up idea: make the guard prompts a question with a short answer (e.g. which class
+wraps a LangChain tool), or give those runs `Bash`.
