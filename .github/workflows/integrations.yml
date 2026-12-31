@@ -83,6 +83,7 @@ jobs:
           - { framework: adk, packages: "google-adk" }
           - { framework: dspy, packages: "dspy", test_module: dspy }
     env:
+      HAYSTACK_TELEMETRY_ENABLED: "False"
       # The tests run offline; make sure no real key is ever picked up.
       OPENAI_API_KEY: ""
       ANTHROPIC_API_KEY: ""
