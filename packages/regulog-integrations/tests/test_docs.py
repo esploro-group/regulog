@@ -33,6 +33,7 @@ DOCS = {
     "documentation/docs/integrations/agent-framework.md": ["agent_framework"],
     "documentation/docs/integrations/dspy.md": ["dspy"],
     "documentation/docs/integrations/strands.md": ["strands"],
+    "documentation/docs/integrations/haystack.md": ["haystack"],
     "documentation/docs/integrations/langchain.md": ["langchain"],
     "documentation/docs/integrations/langgraph.md": ["langgraph"],
     "documentation/docs/integrations/crewai.md": ["crewai"],
