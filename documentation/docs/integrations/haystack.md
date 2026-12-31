@@ -12,8 +12,10 @@ from haystack.components.agents import Agent
 from haystack.hooks.human_in_the_loop import ConfirmationHook
 from regulog_integrations import RegulogConfirmationStrategy
 
-hook = ConfirmationHook(confirmation_strategies={"*": RegulogConfirmationStrategy()})
-agent = Agent(chat_generator=generator, tools=tools, hooks={"before_tool": [hook]})
+
+def build_agent(generator, tools):
+    hook = ConfirmationHook(confirmation_strategies={"*": RegulogConfirmationStrategy()})
+    return Agent(chat_generator=generator, tools=tools, hooks={"before_tool": [hook]})
 ```
 
 A compliant release allows execution and includes the proof ID in feedback.
