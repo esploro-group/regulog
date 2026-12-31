@@ -34,7 +34,7 @@ memmap2 = "0.9"
 lz4_flex = "0.11"
 
 # Python bindings
-pyo3 = { version = "0.20", features = ["extension-module"] }
+pyo3 = { version = "0.29", features = ["extension-module"] }
 
 # Logging and debugging
 tracing = "0.1"

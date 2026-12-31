@@ -17,6 +17,10 @@ has been published to PyPI or crates.io yet.
 ### Fixed
 - Framework adapter result dicts preserve backend evidence extensions, including carveout decision IDs and fact provenance for released verdicts, without changing built-in verifier payloads (#59).
 
+### Changed
+- Refreshed `uv.lock` and `Cargo.lock` so locked dependencies sit at or above their first patched release (aiohttp, Pillow, filelock, transformers, virtualenv, urllib3, PyJWT, the langchain family, cryptography, python-multipart, torch, starlette and others). The Python 3.9 resolution and, where the fix needs Python 3.11, the 3.10 resolution keep older versions until the supported Python range is decided (#136). crewai stays at 1.6.1 with the json-repair override.
+- Rust crate: the `pyo3` requirement moves from 0.20 to 0.29 (the optional bindings did not build before and still need porting) and `pdf-extract` from 0.6 to 0.12, which brings `lopdf` 0.42.
+
 ### Added
 - `regulog verify-record DIR [--json]` checks `*.json` files in name order, reports each result and the totals, and exits 1 if any record was tampered with (#128).
 - Proof records carry `record_sha256`, a SHA-256 over their canonical JSON, and `regulog verify-record FILE` (or `regulog_core.verify_record`) reports whether a stored record is `valid`, `tampered` (exit 1) or has no hash because it predates the field (#92).
